@@ -4,6 +4,10 @@ All notable changes to sidequest-mcp are recorded here. The format follows Keep 
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [0.1.1] - 2027-01-01
+
 ### Changed
 
 - The `author` field of `package.json` is the name only. Questions and bug reports go through GitHub issues, vulnerability reports through GitHub private vulnerability reporting (see SECURITY.md).
@@ -23,4 +27,5 @@ All notable changes to sidequest-mcp are recorded here. The format follows Keep 
 - README, CONTRIBUTING, SECURITY and this changelog.
 - Published to npm as `sidequest-mcp`: a `.mcp.json` entry with `npx -y sidequest-mcp` starts the server. The native messaging host is installed with `npm install -g sidequest-mcp` and `sidequest-mcp install-chrome-host`, or from a clone; the installer refuses to bake a path under the npx cache. The repository is public on GitHub; there is no MCP Registry listing or Chrome Web Store item, and the extension is loaded unpacked from a clone.
 
+[0.1.1]: https://github.com/harveyloopdeloop/sidequest-mcp/releases/tag/v0.1.1
 [0.1.0]: https://www.npmjs.com/package/sidequest-mcp/v/0.1.0

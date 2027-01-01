@@ -6,7 +6,7 @@ sidequest-mcp is an MCP server that lets Claude Code consult other AI providers 
 
 ## Status
 
-- Version 0.1.0, published to npm as `sidequest-mcp` and developed in this GitHub repository: install with a one-line `.mcp.json` entry that runs `npx -y sidequest-mcp`, as described below. No MCP Registry listing and no Chrome Web Store item; the Chrome extension is loaded unpacked from a clone.
+- Version 0.1.1, published to npm as `sidequest-mcp` and developed in this GitHub repository: install with a one-line `.mcp.json` entry that runs `npx -y sidequest-mcp`, as described below. No MCP Registry listing and no Chrome Web Store item; the Chrome extension is loaded unpacked from a clone.
 - What ships: a stdio MCP server for Claude Code, the tested client, where the tools appear as `mcp__sidequest-mcp__<tool>`; a Chrome extension for the Deep Research handoff with its native messaging host; and the `install-chrome-host` installer that registers the host with Chrome.
 - Node >= 22.18. CI runs Node 22 and 24; the dev machine runs Node 26.
 - macOS tested. The clipboard copy of the research prompt uses `pbcopy`; on Linux `meta.clipboard` reports `skipped` and everything else behaves the same. Windows is not supported: the `ask` runner relies on POSIX process groups.
