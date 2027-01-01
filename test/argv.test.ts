@@ -198,7 +198,7 @@ test('printTimeoutSeconds is 5 s below the runner timeout and never below 1', ()
   assert.equal(printTimeoutSeconds(6999), 1);
   assert.equal(printTimeoutSeconds(7000), 2);
   assert.equal(printTimeoutSeconds(123456), 118);
-  assert.equal(`${printTimeoutSeconds(600000)}s`, '595s');
+  assert.equal(`${printTimeoutSeconds(1200000)}s`, '1195s');
 });
 
 // forbidden flags and purity

@@ -190,7 +190,7 @@ test('smoke-live: source posture (argv arrays, shell: false, no exec, no credent
     assert.ok(!text.includes(needle), `scripts/smoke-live.ts must not mention ${needle}`);
   }
   assert.ok(text.includes("timeout: ASK_TIMEOUT_MS"), 'ask must pass the long client timeout (the SDK default is 60 s)');
-  assert.ok(text.includes('15 * 60_000'), 'the client timeout is 15 minutes');
+  assert.ok(text.includes('25 * 60_000'), 'the client timeout is 25 minutes');
   assert.ok(text.includes('timeout: RESEARCH_TIMEOUT_MS'), 'research calls pass their own client timeout');
   assert.ok(text.includes('JOB_ID_PATTERN.test('), 'the jobId is validated against the pattern before use');
   assert.ok(!text.includes('pbpaste'), 'the script never reads the clipboard');
@@ -567,7 +567,7 @@ test('smoke-live: e2e with healthy shims runs all nine legs to PASS (exit 0), pa
   const dir = scratch(t);
   const run = await runScript(['e2e'], e2eEnv(dir));
   assert.equal(run.code, 0, run.all);
-  assert.match(run.stdout, /^smoke:live e2e \(9 legs, work dir ~\/sidequest-e2e-[^/\s]+, ask client timeout 900000 ms\)$/m);
+  assert.match(run.stdout, /^smoke:live e2e \(9 legs, work dir ~\/sidequest-e2e-[^/\s]+, ask client timeout 1500000 ms\)$/m);
   for (let n = 1; n <= 9; n += 1) {
     assert.match(run.stdout, new RegExp(`^== e2e ${n}/9 `, 'm'), `leg ${n} header missing:\n${run.stdout}`);
   }

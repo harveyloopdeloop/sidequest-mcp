@@ -156,9 +156,9 @@ test('package constants come from package.json', () => {
   assert.equal(ENV_PREFIX, 'SIDEQUEST_');
 });
 
-test('askTimeoutMs defaults to 600000 and SIDEQUEST_ASK_TIMEOUT_MS overrides it', () => {
-  assert.equal(DEFAULT_CONFIG.askTimeoutMs, 600000);
-  assert.equal(loadConfig({}).askTimeoutMs, 600000);
+test('askTimeoutMs defaults to 1200000 (20 minutes) and SIDEQUEST_ASK_TIMEOUT_MS overrides it', () => {
+  assert.equal(DEFAULT_CONFIG.askTimeoutMs, 1200000);
+  assert.equal(loadConfig({}).askTimeoutMs, 1200000);
   assert.deepEqual(loadConfig({}), DEFAULT_CONFIG);
   assert.equal(loadConfig({ SIDEQUEST_ASK_TIMEOUT_MS: '500' }).askTimeoutMs, 500);
   assert.equal(loadConfig({ SIDEQUEST_ASK_TIMEOUT_MS: '1' }).askTimeoutMs, 1);
@@ -183,7 +183,7 @@ test('the ask and health timeouts are independent keys', () => {
   const cfg = loadConfig({ SIDEQUEST_ASK_TIMEOUT_MS: '7000', SIDEQUEST_HEALTH_TIMEOUT_MS: '300' });
   assert.equal(cfg.askTimeoutMs, 7000);
   assert.equal(cfg.healthTimeoutMs, 300);
-  assert.equal(loadConfig({ SIDEQUEST_HEALTH_TIMEOUT_MS: '300' }).askTimeoutMs, 600000);
+  assert.equal(loadConfig({ SIDEQUEST_HEALTH_TIMEOUT_MS: '300' }).askTimeoutMs, 1200000);
 });
 
 // ---------------------------------------------------------------------------

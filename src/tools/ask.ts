@@ -3,7 +3,7 @@ import type { Config, ProviderDefaults } from '../config.ts';
 import { CapabilityNotSupported, type ToolResult } from '../errors.ts';
 import { getProvider, requireEnabled } from '../providers/index.ts';
 import type { AskRequest, ProviderModule } from '../providers/types.ts';
-import { cappedTextResult, withToolErrors } from './result.ts';
+import { okResult, withToolErrors } from './result.ts';
 import type { AskArgs } from './schemas.ts';
 
 /** What `createServer` hands the handler: the registry, a lazy config and the environment to spawn with. */
@@ -24,8 +24,13 @@ export type AskHandler = (args: AskArgs, ctx: ServerContext) => Promise<ToolResu
  * pointer at `research_start`, fill in the configured `defaultModel` /
  * `defaultEffort` for whatever the call left out (D028: the call's own
  * `model` / `effort` always win), run it with the MCP request's abort signal,
- * and return the capped, paged text with the provider's `meta`. The config is
+ * and return the whole answer with the provider's `meta`. The config is
  * loaded first, so a `ConfigError` wins before any process could be spawned.
+ *
+ * The answer is never cut or paged (D069): it is not stored anywhere, so a
+ * second page could only come from a second run, which is slow, spends quota
+ * and returns a different answer. `outputCap` applies to `research_result`,
+ * whose report is on disk. The `ask` schema rejects an `offset` outright.
  */
 export function askHandler(deps: AskDeps): AskHandler {
   return withToolErrors(async (args: AskArgs, ctx: ServerContext) => {
@@ -46,12 +51,12 @@ export function askHandler(deps: AskDeps): AskHandler {
     if (model !== undefined) req.model = model;
     if (effort !== undefined) req.effort = effort;
     const res = await provider.ask(req, { config: cfg, env: deps.env, signal: ctx.mcpReq.signal });
-    return cappedTextResult({
+    return okResult({
+      ok: true,
       provider: provider.id,
+      totalChars: res.text.length,
       text: res.text,
-      cap: cfg.outputCap,
-      offset: args.offset,
-      meta: res.meta,
+      meta: res.meta ?? {},
     });
   });
 }

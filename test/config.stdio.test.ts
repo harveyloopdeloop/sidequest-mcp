@@ -51,7 +51,7 @@ const PROMPT = 'What is new?';
 /** The prompt element the shims receive: the server preamble, the label, then the caller's text (D047). */
 const SENT_PROMPT = withPreamble(PROMPT);
 const CODEX_ANSWER = `Shim codex answer: ${SENT_PROMPT}\nSource: https://example.com/shim`;
-const AGY_P_LINE = `agy -p ${SENT_PROMPT} --output-format json --print-timeout 595s --disable-slash-commands`;
+const AGY_P_LINE = `agy -p ${SENT_PROMPT} --output-format json --print-timeout 1195s --disable-slash-commands`;
 const EMAIL = 'shim@example.com';
 const CONFIG_REL = join('.config', 'sidequest-mcp', 'config.json');
 const STATE_DIR_NAME = 'sidequest-mcp';
@@ -89,10 +89,7 @@ interface AskOkJson {
   ok: true;
   provider: string;
   text: string;
-  truncated: boolean;
   totalChars: number;
-  offset: number;
-  nextOffset: number | null;
   meta: Record<string, unknown>;
 }
 
@@ -245,47 +242,40 @@ function assertDisabled(r: ProviderRow, path: string): void {
   assert.equal('resolvedPath' in r, false, `${r.id}: a disabled provider is not resolved`);
 }
 
-/** The paging of the codex shim answer at a cap of 40, exactly as the SIDEQUEST_OUTPUT_CAP=40 case in test/ask.stdio.test.ts: first page pinned, then every page followed to nextOffset null. */
+/** Import a 100-character report and read it back at a cap of 40: three windows, followed to nextOffset null. Runs `research_start`, so the server PATH must be `clipboardShimPath()`. */
 async function assertPagedAt40(c: ConnectedClient): Promise<void> {
-  const first = (await askOk(c, { provider: 'codex-cli', prompt: PROMPT })).json;
-  assert.equal(first.truncated, true);
-  assert.equal(first.offset, 0);
-  assert.equal(first.nextOffset, 40);
-  assert.equal(first.totalChars, CODEX_ANSWER.length);
-  assert.ok(
-    first.text.includes(`[truncated: showing characters 0–40 of ${CODEX_ANSWER.length}; call again with offset=40 to continue]`),
-    first.text,
-  );
-  const [firstWindow] = first.text.split('\n[truncated:');
-  assert.equal(firstWindow?.length, 40);
-
-  const pages = Math.ceil(CODEX_ANSWER.length / 40);
-  let text = firstWindow ?? '';
-  let next: number | null = first.nextOffset;
-  let count = 1;
+  const call = async <T>(name: string, args: Record<string, unknown>): Promise<T> => {
+    const res = await c.callJson(name, args);
+    assert.equal(res.isError, false, res.text);
+    return res.json as T;
+  };
+  const report = '0123456789'.repeat(10);
+  const { jobId } = await call<{ jobId: string }>('research_start', { provider: 'chatgpt-app', brief: 'A brief.' });
+  await call('research_import', { jobId, text: report });
+  let text = '';
+  const offsets: number[] = [];
+  let next: number | null = 0;
   while (next !== null) {
-    const page: AskOkJson = (await askOk(c, { provider: 'codex-cli', prompt: PROMPT, offset: next })).json;
-    count += 1;
-    assert.equal(page.offset, next);
-    assert.equal(page.totalChars, first.totalChars);
-    assert.equal(page.truncated, count < pages, `page ${count} of ${pages}`);
+    offsets.push(next);
+    const page: { text: string; nextOffset: number | null } = await call('research_result', { jobId, offset: next });
     text += page.text.split('\n[truncated:')[0] ?? '';
     next = page.nextOffset;
   }
-  assert.equal(count, pages);
-  assert.equal(text, CODEX_ANSWER);
+  assert.deepEqual(offsets, [0, 40, 80]);
+  assert.equal(text, report);
 }
 
 // ---------------------------------------------------------------------------
 // a. a file key changes behaviour; list_providers reports the file
 // ---------------------------------------------------------------------------
 
-test('a. file { outputCap: 40 }: ask codex-cli pages at 40 like SIDEQUEST_OUTPUT_CAP=40; list_providers reports config.path, loaded true and every row enabled', async (t) => {
+test('a. file { outputCap: 40 }: research_result pages at 40 and ask still returns the whole answer; list_providers reports config.path, loaded true and every row enabled', async (t) => {
   const log = shimLogPath(t);
-  const c = await connectClient(t, { env: shimEnv(shimPath(), log) });
+  const c = await connectClient(t, { env: shimEnv(clipboardShimPath(), log) });
   const path = writeConfigFile(c.tmpHome, { outputCap: 40 });
 
   await assertPagedAt40(c);
+  assert.equal((await askOk(c, { provider: 'codex-cli', prompt: PROMPT })).json.text, CODEX_ANSWER);
 
   const { json } = await listOk(c);
   assert.deepEqual(json.config, { path, loaded: true });
@@ -294,11 +284,11 @@ test('a. file { outputCap: 40 }: ask codex-cli pages at 40 like SIDEQUEST_OUTPUT
   assert.equal(row(json, 'gemini-cli').line, 'ready');
   assert.equal(row(json, 'chatgpt-app').line, 'ready (handoff)');
 
-  // One status check per CLI, one codex run per page (paging re-asks; the shim echoes the preamble, so there are many), nothing else.
+  // One status check per CLI, one codex run for the one ask.
   const lines = logEntries(log);
   assert.equal(lines.filter((line) => line === 'codex login status').length, 1, lines.join('\n'));
   assert.equal(lines.filter((line) => line === 'agy login --status').length, 1, lines.join('\n'));
-  assert.equal(lines.filter((line) => line.startsWith('codex exec ')).length, Math.ceil(CODEX_ANSWER.length / 40), lines.join('\n'));
+  assert.equal(lines.filter((line) => line.startsWith('codex exec ')).length, 1, lines.join('\n'));
   await assertStderrClean(c, true);
 });
 
@@ -440,11 +430,11 @@ test('d. SIDEQUEST_CONFIG at an absent file: ConfigError naming SIDEQUEST_CONFIG
   await assertStderrClean(c, false);
 });
 
-test('d. SIDEQUEST_CONFIG beats the default path: alt.json { outputCap: 40 } wins over config.json { outputCap: 10 }; config.path is alt.json and ask pages at 40', async (t) => {
+test('d. SIDEQUEST_CONFIG beats the default path: alt.json { outputCap: 40 } wins over config.json { outputCap: 10 }; config.path is alt.json and research_result pages at 40', async (t) => {
   const scratch = scratchDir(t);
   const alt = join(scratch, 'alt.json');
   const c = await connectClient(t, {
-    env: shimEnv(shimPath(), undefined, { HOME: scratch, XDG_STATE_HOME: scratch, SIDEQUEST_CONFIG: alt }),
+    env: shimEnv(clipboardShimPath(), undefined, { HOME: scratch, XDG_STATE_HOME: scratch, SIDEQUEST_CONFIG: alt }),
   });
   writeFileSync(alt, JSON.stringify({ outputCap: 40 }));
   writeConfigFile(scratch, { outputCap: 10 });

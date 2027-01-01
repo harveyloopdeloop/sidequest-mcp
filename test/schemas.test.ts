@@ -69,7 +69,6 @@ test('ask accepts a minimal call and keeps the parsed shape', () => {
     prompt: 'hi',
     model: 'gemini-2.5-pro',
     effort: 'high',
-    offset: 20000,
   });
   assert.equal(full.success, true);
 });
@@ -80,8 +79,9 @@ test('ask rejects malformed inputs', () => {
     ['empty prompt', { provider: 'codex-cli', prompt: '' }],
     ['prompt over 32000 chars', { provider: 'codex-cli', prompt: 'x'.repeat(32001) }],
     ['effort outside the enum', { provider: 'codex-cli', prompt: 'hi', effort: 'max' }],
-    ['negative offset', { provider: 'codex-cli', prompt: 'hi', offset: -1 }],
-    ['fractional offset', { provider: 'codex-cli', prompt: 'hi', offset: 1.5 }],
+    ['an offset', { provider: 'codex-cli', prompt: 'hi', offset: 20000 }],
+    ['an offset of 0', { provider: 'codex-cli', prompt: 'hi', offset: 0 }],
+    ['an unknown argument', { provider: 'codex-cli', prompt: 'hi', modle: 'm' }],
     ['missing provider', { prompt: 'hi' }],
     ['missing prompt', { provider: 'codex-cli' }],
     ['non-string prompt', { provider: 'codex-cli', prompt: 42 }],
@@ -130,7 +130,7 @@ test('the JSON Schema of ask keeps the provider enum and the required list', () 
   const json = jsonSchema(defs.ask.inputSchema);
   assert.deepEqual(json.properties?.provider.enum, [...IDS]);
   assert.deepEqual(json.required, ['provider', 'prompt']);
-  assert.equal(json.properties?.offset.type, 'integer');
+  assert.deepEqual(Object.keys(json.properties ?? {}), ['provider', 'prompt', 'model', 'effort'], 'ask has no offset');
 });
 
 test('buildInstructions names every tool and every provider id', () => {

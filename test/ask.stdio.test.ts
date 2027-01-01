@@ -25,7 +25,7 @@ const CODEX_EXEC_LINE = new RegExp(
     '--disable shell_tool --disable unified_exec -c approval_policy="never" -o (\\S+)/last-message\\.md -- ' +
     `${escapeRegExp(SENT_PROMPT)}$`,
 );
-const AGY_P_LINE = `agy -p ${SENT_PROMPT} --output-format json --print-timeout 595s --disable-slash-commands`;
+const AGY_P_LINE = `agy -p ${SENT_PROMPT} --output-format json --print-timeout 1195s --disable-slash-commands`;
 /** The codex shim echoes its prompt element, preamble included. */
 const CODEX_ANSWER = `Shim codex answer: ${SENT_PROMPT}\nSource: https://example.com/shim`;
 
@@ -43,10 +43,7 @@ interface AskOkJson {
   ok: true;
   provider: string;
   text: string;
-  truncated: boolean;
   totalChars: number;
-  offset: number;
-  nextOffset: number | null;
   meta: Record<string, unknown>;
 }
 
@@ -154,7 +151,7 @@ async function askError(
 // Success paths
 // ---------------------------------------------------------------------------
 
-test('ask via codex-cli: shim answer with paging fields and meta, exact argv in SHIM_LOG after the status line, temp cwd removed, no account details', async (t) => {
+test('ask via codex-cli: shim answer with totalChars and meta, exact argv in SHIM_LOG after the status line, temp cwd removed, no account details', async (t) => {
   const log = shimLogPath(t);
   const c = await connectClient(t, { env: shimEnv(log) });
   const { text, json } = await askOk(c, { provider: 'codex-cli', prompt: PROMPT });
@@ -162,10 +159,8 @@ test('ask via codex-cli: shim answer with paging fields and meta, exact argv in 
   assert.equal(json.provider, 'codex-cli');
   assert.ok(json.text.startsWith('Shim codex answer'), json.text);
   assert.equal(json.text, CODEX_ANSWER);
-  assert.equal(json.truncated, false);
   assert.equal(json.totalChars, json.text.length);
-  assert.equal(json.offset, 0);
-  assert.equal(json.nextOffset, null);
+  assert.deepEqual(Object.keys(json), ['ok', 'provider', 'totalChars', 'text', 'meta'], 'no paging fields');
 
   assert.equal(json.meta.exitCode, 0);
   assert.equal(typeof json.meta.durationMs, 'number');
@@ -214,9 +209,7 @@ test('ask via gemini-cli: envelope response as text, envelope bookkeeping in met
 
   assert.equal(json.provider, 'gemini-cli');
   assert.ok(json.text.startsWith('Shim agy answer'), json.text);
-  assert.equal(json.truncated, false);
   assert.equal(json.totalChars, json.text.length);
-  assert.equal(json.nextOffset, null);
 
   assert.equal(json.meta.conversationId, 'shim-conv');
   assert.equal(json.meta.status, 'SUCCESS');
@@ -230,7 +223,7 @@ test('ask via gemini-cli: envelope response as text, envelope bookkeeping in met
   assert.ok((json.meta.command as string).startsWith('agy -p <prompt> --output-format json'), json.meta.command as string);
   assert.ok(!(json.meta.command as string).includes(PROMPT));
   assert.ok(!(json.meta.command as string).includes('Question:'), 'meta.command must not carry the preamble either');
-  assert.equal(json.meta.command, 'agy -p <prompt> --output-format json --print-timeout 595s --disable-slash-commands');
+  assert.equal(json.meta.command, 'agy -p <prompt> --output-format json --print-timeout 1195s --disable-slash-commands');
   assert.ok(!text.includes('"response"'), 'the raw envelope must not be echoed');
 
   const lines = logLines(log);
@@ -417,40 +410,41 @@ test('SIDEQUEST_ASK_TIMEOUT_MS="" is a ConfigError naming the key, raised before
 });
 
 // ---------------------------------------------------------------------------
-// Paging and capabilities
+// Whole answers and capabilities
 // ---------------------------------------------------------------------------
 
-test('SIDEQUEST_OUTPUT_CAP=40: the codex answer is paged with a truncation notice, and following offset=nextOffset to null reassembles the whole answer', async (t) => {
-  const c = await connectClient(t, { env: shimEnv(undefined, { SIDEQUEST_OUTPUT_CAP: '40' }) });
+test('the whole answer comes back in one result whatever the output cap, for both CLIs, and each ask runs its CLI once', async (t) => {
+  const log = shimLogPath(t);
+  const c = await connectClient(t, { env: shimEnv(log, { SIDEQUEST_OUTPUT_CAP: '40' }) });
+  const { json } = await askOk(c, { provider: 'codex-cli', prompt: PROMPT });
+  assert.equal(json.text, CODEX_ANSWER);
+  assert.equal(json.totalChars, CODEX_ANSWER.length);
+  const agy = (await askOk(c, { provider: 'gemini-cli', prompt: PROMPT })).json;
+  assert.ok(agy.text.length > 40 && !agy.text.includes('[truncated:'), agy.text);
 
-  const first = (await askOk(c, { provider: 'codex-cli', prompt: PROMPT })).json;
-  assert.equal(first.truncated, true);
-  assert.equal(first.offset, 0);
-  assert.equal(first.nextOffset, 40);
-  assert.equal(first.totalChars, CODEX_ANSWER.length);
-  assert.ok(first.text.includes(`[truncated: showing characters 0–40 of ${CODEX_ANSWER.length}; call again with offset=40 to continue]`), first.text);
-  const [firstWindow] = first.text.split('\n[truncated:');
-  assert.equal(firstWindow?.length, 40);
+  // Longer than the default cap of 20000, and than any single pipe buffer.
+  const long = `${'0123456789'.repeat(3000)} end`;
+  const big = (await askOk(c, { provider: 'codex-cli', prompt: long })).json;
+  assert.ok(big.text.includes(long), 'the 30 000-character echo is complete');
+  assert.ok(big.text.endsWith('Source: https://example.com/shim'), big.text.slice(-80));
+  assert.equal(big.totalChars, big.text.length);
+  assert.equal(logLines(log).filter((line) => line.startsWith('codex exec ')).length, 2, 'one run per ask');
+});
 
-  // The shim echoes the whole prompt element (preamble included), so the answer spans many pages: walk them.
-  const pages = Math.ceil(CODEX_ANSWER.length / 40);
-  assert.ok(pages > 2, `the echoed preamble makes the answer longer than two windows (${pages} pages)`);
-  let text = firstWindow ?? '';
-  let next: number | null = first.nextOffset;
-  let count = 1;
-  while (next !== null) {
-    const page: AskOkJson = (await askOk(c, { provider: 'codex-cli', prompt: PROMPT, offset: next })).json;
-    count += 1;
-    assert.equal(page.offset, next);
-    assert.equal(page.totalChars, first.totalChars);
-    const [window] = page.text.split('\n[truncated:');
-    assert.equal(page.truncated, count < pages, `page ${count} of ${pages}`);
-    assert.equal(page.nextOffset, count < pages ? next + 40 : null, `page ${count} of ${pages}`);
-    text += window ?? '';
-    next = page.nextOffset;
+test('an offset (the paging argument up to 0.1.2) is refused with the reason before any shim runs; so is a misspelt argument', async (t) => {
+  const log = shimLogPath(t);
+  const c = await connectClient(t, { env: shimEnv(log) });
+  for (const [extra, needles] of [
+    [{ offset: 20000 }, ['offset', 'nothing was run', 'whole answer']],
+    [{ offset: 0 }, ['offset', 'nothing was run']],
+    [{ modle: 'm' }, ['modle', 'nothing was run']],
+  ] as const) {
+    const res = await c.client.callTool({ name: 'ask', arguments: { provider: 'codex-cli', prompt: PROMPT, ...extra } });
+    const text = JSON.stringify(res.content);
+    assert.equal(res.isError, true, text);
+    for (const needle of needles) assert.ok(text.includes(needle), `${needle}: ${text}`);
   }
-  assert.equal(count, pages);
-  assert.equal(text, CODEX_ANSWER);
+  assert.equal(existsSync(log), false, 'neither the status check nor the question ran');
 });
 
 test('list_providers with the shims: capabilities are ["ask"] for the CLI providers and ["research"] for the apps', async (t) => {

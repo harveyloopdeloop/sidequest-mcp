@@ -24,12 +24,12 @@ Precedence, for every key: an environment override beats the file, and the file 
 
 | File key | Type / rule | Env override | Default |
 | --- | --- | --- | --- |
-| `outputCap` | positive integer, characters per tool result | `SIDEQUEST_OUTPUT_CAP` | `20000` |
+| `outputCap` | positive integer, characters per `research_result` page | `SIDEQUEST_OUTPUT_CAP` | `20000` |
 | `binDirs` | array of absolute directories searched after PATH | `SIDEQUEST_BIN_DIRS` (colon-separated; `''` = PATH only) | `/opt/homebrew/bin`, `/usr/local/bin` |
 | `binPaths.codex` | absolute path of the codex binary | `SIDEQUEST_CODEX_BIN` | unset (PATH / binDirs lookup) |
 | `binPaths.agy` | absolute path of the agy binary | `SIDEQUEST_AGY_BIN` | unset (PATH / binDirs lookup) |
 | `healthTimeoutMs` | positive integer, milliseconds | `SIDEQUEST_HEALTH_TIMEOUT_MS` | `5000` |
-| `askTimeoutMs` | positive integer, milliseconds | `SIDEQUEST_ASK_TIMEOUT_MS` | `600000` |
+| `askTimeoutMs` | positive integer, milliseconds | `SIDEQUEST_ASK_TIMEOUT_MS` | `1200000` |
 | `stateDir` | absolute directory of the job store | `SIDEQUEST_STATE_DIR` (then `XDG_STATE_HOME`, `HOME`) | `~/.local/state/sidequest-mcp` |
 | `clipboard` | boolean | `SIDEQUEST_CLIPBOARD` (`1/true/on/yes`, `0/false/off/no`) | `true` |
 | `importMaxBytes` | positive integer, bytes | `SIDEQUEST_IMPORT_MAX_BYTES` | `2097152` |

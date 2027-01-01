@@ -14,12 +14,12 @@
  *
  * | File key | Type / rule | Env override | Default |
  * | --- | --- | --- | --- |
- * | `outputCap` | positive integer, characters per tool result | `SIDEQUEST_OUTPUT_CAP` | `20000` |
+ * | `outputCap` | positive integer, characters per `research_result` page | `SIDEQUEST_OUTPUT_CAP` | `20000` |
  * | `binDirs` | array of absolute directories searched after PATH | `SIDEQUEST_BIN_DIRS` (colon-separated; `''` = PATH only) | `/opt/homebrew/bin`, `/usr/local/bin` |
  * | `binPaths.codex` | absolute path of the codex binary | `SIDEQUEST_CODEX_BIN` | unset (PATH / binDirs lookup) |
  * | `binPaths.agy` | absolute path of the agy binary | `SIDEQUEST_AGY_BIN` | unset (PATH / binDirs lookup) |
  * | `healthTimeoutMs` | positive integer, milliseconds | `SIDEQUEST_HEALTH_TIMEOUT_MS` | `5000` |
- * | `askTimeoutMs` | positive integer, milliseconds | `SIDEQUEST_ASK_TIMEOUT_MS` | `600000` |
+ * | `askTimeoutMs` | positive integer, milliseconds | `SIDEQUEST_ASK_TIMEOUT_MS` | `1200000` |
  * | `stateDir` | absolute directory of the job store | `SIDEQUEST_STATE_DIR` (then `XDG_STATE_HOME`, `HOME`) | `~/.local/state/sidequest-mcp` |
  * | `clipboard` | boolean | `SIDEQUEST_CLIPBOARD` (`1/true/on/yes`, `0/false/off/no`) | `true` |
  * | `importMaxBytes` | positive integer, bytes | `SIDEQUEST_IMPORT_MAX_BYTES` | `2097152` |
@@ -83,7 +83,7 @@ export interface ProviderDefaults {
  * sets agy's `--print-timeout` a few seconds lower.
  */
 export interface Config {
-  /** Max characters of provider text returned per tool call (see capOutput). */
+  /** Max characters of a stored report returned per `research_result` call (see capOutput); `ask` is never capped. */
   outputCap: number;
   /** Directories searched for `codex` / `agy` after PATH; empty = PATH only. */
   binDirs: readonly string[];
@@ -93,7 +93,7 @@ export interface Config {
   healthTimeoutMs: number;
   /** How long a provider health result is reused before re-checking. */
   healthCacheMs: number;
-  /** How long one `ask` CLI run may take before its process group is killed (default 10 minutes). */
+  /** How long one `ask` CLI run may take before its process group is killed (default 20 minutes). */
   askTimeoutMs: number;
   /**
    * Absolute directory that holds `jobs/` (the research job store), or
@@ -120,7 +120,7 @@ export const DEFAULT_CONFIG: Config = {
   binPaths: {},
   healthTimeoutMs: 5000,
   healthCacheMs: 5000,
-  askTimeoutMs: 600000,
+  askTimeoutMs: 1200000,
   stateDir: undefined,
   clipboard: true,
   importMaxBytes: 2 * 1024 * 1024,

@@ -6,6 +6,17 @@ All notable changes to sidequest-mcp are recorded here. The format follows Keep 
 
 Nothing yet.
 
+## [0.1.3] - 2027-01-01
+
+### Changed
+
+- `askTimeoutMs` is 20 minutes by default instead of 10, so a broad question is less likely to lose its answer to the limit.
+- `outputCap` applies to `research_result` only.
+
+### Fixed
+
+- `ask` returns the whole answer in one result. Before, an answer above `outputCap` was cut, and reading the next page ran the whole question again and paged through a different answer. The `ask` result no longer has `truncated`, `offset` and `nextOffset`, and an `offset` argument is refused before anything runs.
+
 ## [0.1.2] - 2027-01-01
 
 ### Added
@@ -44,5 +55,6 @@ Withdrawn from npm and replaced by 0.1.1, which has the same behaviour. The entr
 - README, CONTRIBUTING, SECURITY and this changelog.
 - Published to npm as `sidequest-mcp`: a `.mcp.json` entry with `npx -y sidequest-mcp` starts the server. The native messaging host is installed with `npm install -g sidequest-mcp` and `sidequest-mcp install-chrome-host`, or from a clone; the installer refuses to bake a path under the npx cache. The repository is public on GitHub; there is no MCP Registry listing or Chrome Web Store item, and the extension is loaded unpacked from a clone.
 
+[0.1.3]: https://github.com/harveyloopdeloop/sidequest-mcp/releases/tag/v0.1.3
 [0.1.2]: https://github.com/harveyloopdeloop/sidequest-mcp/releases/tag/v0.1.2
 [0.1.1]: https://github.com/harveyloopdeloop/sidequest-mcp/releases/tag/v0.1.1

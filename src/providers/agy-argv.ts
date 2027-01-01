@@ -40,7 +40,7 @@ export const AGY_PRINT_FLAGS = ['--disable-slash-commands'] as const;
  * Seconds for `--print-timeout`: a few seconds below the runner's own
  * `askTimeoutMs`, so the CLI stops itself first and its envelope `status`
  * stays observable while the runner timer is the backstop. Never below 1
- * (`0s` would mean no CLI-side timeout at all). 600000 ms gives 595.
+ * (`0s` would mean no CLI-side timeout at all). 1200000 ms gives 1195.
  */
 export function printTimeoutSeconds(askTimeoutMs: number): number {
   return Math.max(1, Math.floor(askTimeoutMs / 1000) - 5);

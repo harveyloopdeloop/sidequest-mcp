@@ -6,7 +6,7 @@ sidequest-mcp is an MCP server that lets Claude Code consult other AI providers 
 
 ## Status
 
-- Version 0.1.2, published to npm as `sidequest-mcp` and developed in this GitHub repository: install it once with `npm install -g sidequest-mcp`, as described below. No MCP Registry listing and no Chrome Web Store item; the Chrome extension comes in the npm package and is loaded unpacked.
+- Version 0.1.3, published to npm as `sidequest-mcp` and developed in this GitHub repository: install it once with `npm install -g sidequest-mcp`, as described below. No MCP Registry listing and no Chrome Web Store item; the Chrome extension comes in the npm package and is loaded unpacked.
 - What ships: a stdio MCP server for Claude Code, the tested client, where the tools appear as `mcp__sidequest-mcp__<tool>`; a Chrome extension for the Deep Research handoff with its native messaging host; and the `install-chrome-host` installer that registers the host with Chrome.
 - Node >= 22.18. CI runs Node 22 and 24; the dev machine runs Node 26.
 - macOS tested. The clipboard copy of the research prompt uses `pbcopy`; on Linux `meta.clipboard` reports `skipped` and everything else behaves the same. Windows is not supported: the `ask` runner relies on POSIX process groups.
@@ -94,16 +94,16 @@ Health is cached per binary for a short window, so a burst of `list_providers` c
 
 ## Tools
 
-- `ask` sends a one-shot, web-grounded question to a CLI provider (`codex-cli` or `gemini-cli`) under your own login and blocks until the CLI answers (codex about a minute, gemini a few minutes); the server prepends its headless preamble to the prompt (see [Providers](#providers)), so ask questions that web search can answer; `model` and `effort` (`low`, `medium`, `high`) are optional, and the app providers reject it with a pointer at `research_start`.
+- `ask` sends a one-shot, web-grounded question to a CLI provider (`codex-cli` or `gemini-cli`) under your own login and blocks until the CLI answers (about a minute for a short question, ten minutes or more for a broad one; `askTimeoutMs` ends a run after 20 minutes by default); the server prepends its headless preamble to the prompt (see [Providers](#providers)), so ask questions that web search can answer; `model` and `effort` (`low`, `medium`, `high`) are optional, and the app providers reject it with a pointer at `research_start`.
 - `research_start` starts a research job with an app provider and returns it in state `awaiting-user` with the exact prompt to paste and the app URL; CLI providers reject it with a pointer at `ask`.
 - `research_status` returns the state of a job by `jobId` (`awaiting-user` or `done`) with the provider and timestamps, so you can see whether `research_result` will return a report yet.
 - `research_result` returns the imported report of a `done` job, paged; for an `awaiting-user` job it returns the status, the prompt and the app URL again instead of an error.
 - `research_import` stores the report you copied from the app under an existing job, from `text` or from a file `path`; a job that is already `done` is overwritten only with `replace: true`.
 - `list_providers` lists every provider with its health line, the fix command when it is not ready, its capabilities, whether it is enabled, the resolved binary path of a CLI, and a `config` block naming the config file that was read (or would be read).
 
-Every result is one JSON text block. A success carries `ok: true` and `provider`; `ask` and `research_result` add `text`, `truncated`, `totalChars`, `offset`, `nextOffset` and `meta`. The research tools add `jobId` and `status`, and when present `prompt`, `appUrl`, `createdAt`, `finishedAt`, `source` and `reportChars`. The `meta` of `ask` holds `bin`, `command` (the argv with the prompt replaced by `<prompt>` and the temp directory by `<cwd>`), `durationMs`, `exitCode`, the applied `model` and `effort`, and for `gemini-cli` the envelope bookkeeping (status, turns, seconds, token usage); it never holds the prompt or the raw output.
+Every result is one JSON text block. A success carries `ok: true` and `provider`; `ask` and `research_result` add `text`, `totalChars` and `meta`, and `research_result` also `truncated`, `offset` and `nextOffset`. The research tools add `jobId` and `status`, and when present `prompt`, `appUrl`, `createdAt`, `finishedAt`, `source` and `reportChars`. The `meta` of `ask` holds `bin`, `command` (the argv with the prompt replaced by `<prompt>` and the temp directory by `<cwd>`), `durationMs`, `exitCode`, the applied `model` and `effort`, and for `gemini-cli` the envelope bookkeeping (status, turns, seconds, token usage); it never holds the prompt or the raw output.
 
-Paging: `text` is capped at `outputCap` characters per call (default 20000). When `nextOffset` is not null, call the same tool again with `offset = nextOffset` until it is null; a truncated `text` ends with a one-line `[truncated: ...]` notice that says the same.
+Long text: `ask` returns the whole answer in one result. It is not stored, so calling `ask` again runs the question again; an `offset` argument is refused before anything runs. `research_result` reads a stored report and pages it: `text` is capped at `outputCap` characters per call (default 20000), and when `nextOffset` is not null, call it again with `offset = nextOffset` until it is null; a truncated `text` ends with a one-line `[truncated: ...]` notice that says the same.
 
 Errors are tool results with `isError: true` and the body `{ "ok": false, "error", "message", "fix" }`, where `fix` is the one action you can take. The error names are `ProviderNotAvailable` (unknown or disabled provider, CLI missing or not logged in, binary could not start), `ProviderTimeout` (`askTimeoutMs` exceeded or the client cancelled; the CLI's process group was killed), `ProviderOutputError` (non-zero exit, unexpected output shape, output overflow), `CapabilityNotSupported` (`ask` on an app provider, `research_start` on a CLI provider), `JobNotFound`, `ImportRejected` and `ConfigError`. Anything unexpected is reported as `InternalError` with only its message; the stack goes to the server's stderr.
 
@@ -169,12 +169,12 @@ The key table below is copied from the module comment of `src/config.ts`, which 
 
 | File key | Type / rule | Env override | Default |
 | --- | --- | --- | --- |
-| `outputCap` | positive integer, characters per tool result | `SIDEQUEST_OUTPUT_CAP` | `20000` |
+| `outputCap` | positive integer, characters per `research_result` page | `SIDEQUEST_OUTPUT_CAP` | `20000` |
 | `binDirs` | array of absolute directories searched after PATH | `SIDEQUEST_BIN_DIRS` (colon-separated; `''` = PATH only) | `/opt/homebrew/bin`, `/usr/local/bin` |
 | `binPaths.codex` | absolute path of the codex binary | `SIDEQUEST_CODEX_BIN` | unset (PATH / binDirs lookup) |
 | `binPaths.agy` | absolute path of the agy binary | `SIDEQUEST_AGY_BIN` | unset (PATH / binDirs lookup) |
 | `healthTimeoutMs` | positive integer, milliseconds | `SIDEQUEST_HEALTH_TIMEOUT_MS` | `5000` |
-| `askTimeoutMs` | positive integer, milliseconds | `SIDEQUEST_ASK_TIMEOUT_MS` | `600000` |
+| `askTimeoutMs` | positive integer, milliseconds | `SIDEQUEST_ASK_TIMEOUT_MS` | `1200000` |
 | `stateDir` | absolute directory of the job store | `SIDEQUEST_STATE_DIR` (then `XDG_STATE_HOME`, `HOME`) | `~/.local/state/sidequest-mcp` |
 | `clipboard` | boolean | `SIDEQUEST_CLIPBOARD` (`1/true/on/yes`, `0/false/off/no`) | `true` |
 | `importMaxBytes` | positive integer, bytes | `SIDEQUEST_IMPORT_MAX_BYTES` | `2097152` |
@@ -213,7 +213,7 @@ What follows describes what the software does, checked against the vendors' term
 - codex runs in its read-only sandbox with an ephemeral session, its shell tools removed (`--disable shell_tool --disable unified_exec`) and `approval_policy="never"`; agy runs in headless print mode, which refuses every permission request on its own, with slash commands disabled. Every prompt carries the server's fixed headless preamble, so the model answers from web search instead of attempting a tool call. Argv snapshot tests pin the exact arrays, and a forbidden-flag guard fails the build if a sandbox-widening or auto-approving flag appears anywhere under `src/`, comments included.
 - Each `ask` runs in a fresh private temporary directory (mode 0700) that is removed when the call ends, however it ends.
 - The CLI is started as its own process group; on timeout or client abort the whole group is killed, so no helper process is left behind.
-- One output cap with paging applies to every answer and report, and the health lines are constant templates: provider output is treated as untrusted text and never interpolated into messages unredacted.
+- Reports are paged through one output cap, a CLI that prints more than 4 MiB is stopped, and the health lines are constant templates: provider output is treated as untrusted text and never interpolated into messages unredacted.
 - No credential files are read: nothing under `~/.codex`, `~/.gemini` or `~/.config/antigravity`, no API-key variables. A source guard test rejects those names anywhere under `src/`, and only two files may start a process at all.
 - No app automation and no scraping: research is a handoff to the app you open yourself, under the apps' terms.
 - What is written where: research jobs under `~/.local/state/sidequest-mcp/jobs/<id>/` as `job.json` and `report.md` (directories 0700, files 0600, atomic writes; `stateDir` or `XDG_STATE_HOME` moves the store); each `ask` uses a private temporary directory prefixed `sidequest-ask-` that is removed when the call ends; `install-chrome-host` writes exactly `~/.local/share/sidequest-mcp/chrome-host.sh` and `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.harveyloop.sidequest_mcp.json`; the config file is only read. Nothing else is written.
@@ -224,7 +224,7 @@ What follows describes what the software does, checked against the vendors' term
 
 These commands run in a clone of this repository; [CONTRIBUTING.md](CONTRIBUTING.md) has the setup, including how to run Claude Code and Chrome against a clone.
 
-- `npm test` builds the server and runs the suite offline. Fake `codex`, `agy` and `pbcopy` shims under `test/shims/` stand in for the real CLIs, so it passes on a clean machine with nothing installed and never touches your clipboard or your quota. 536 offline cases.
+- `npm test` builds the server and runs the suite offline. Fake `codex`, `agy` and `pbcopy` shims under `test/shims/` stand in for the real CLIs, so it passes on a clean machine with nothing installed and never touches your clipboard or your quota. 537 offline cases.
 - `npm run typecheck` type-checks `src/`, `test/` and `scripts/`.
 - GitHub Actions runs `npm ci`, typecheck and test on Node 22 and 24, with no secrets, no real CLIs and no live smoke run.
 - Manual live checks against the real CLIs and apps, on the dev machine only and never in CI:

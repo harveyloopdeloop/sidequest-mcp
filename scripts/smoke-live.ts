@@ -62,9 +62,8 @@ import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
  * left over. `ask` spawns the BUILT server (`dist/index.js`) through the
  * official SDK client with the real environment (the one place the env is
  * passed through unchanged: the CLIs need the real HOME and PATH), calls
- * `list_providers` and `ask` per provider with a 15 minute client timeout, and
- * records what the UAT needs: elapsed ms, `truncated`, `totalChars`,
- * `nextOffset`, `meta`, the first 600 chars of the answer, whether it cites a
+ * `list_providers` and `ask` per provider with a 25 minute client timeout, and
+ * records what the UAT needs: elapsed ms, `totalChars`, `meta`, the first 600 chars of the answer, whether it cites a
  * URL, `agy server status` before and after (gemini-cli), temp-dir leftovers
  * and CLI processes that survived the run.
  *
@@ -81,8 +80,8 @@ const DIST_INDEX = fileURLToPath(new URL('../dist/index.js', import.meta.url));
 const ASK_CWD_PREFIX = 'sidequest-ask-';
 /** SIGKILL for a status command that has not ended by then. */
 const STATUS_TIMEOUT_MS = 10_000;
-/** Client-side timeout for one `ask`; the SDK default is 60 s and agy alone takes about 90 s. */
-const ASK_TIMEOUT_MS = 15 * 60_000;
+/** Client-side timeout for one `ask`; the SDK default is 60 s and agy alone takes about 90 s. Above the server's 20 minute askTimeoutMs, so the server reports a timeout first. */
+const ASK_TIMEOUT_MS = 25 * 60_000;
 /** How much of the answer is printed. */
 const PREVIEW_CHARS = 600;
 const DEFAULT_PROMPT =
@@ -477,7 +476,7 @@ interface AskLegResult {
 /**
  * One `ask` call on an open client, printed the way the UAT reads it: `agy
  * server status` before and after for gemini-cli, then `ask <provider>: ok in
- * N ms` with `truncated` / `totalChars` / `nextOffset`, `meta`, `cites URL`
+ * N ms` with `totalChars`, `meta`, `cites URL`
  * and the first PREVIEW_CHARS of the answer, or the full (redacted) isError
  * payload or client error. Shared by `ask` and `e2e`; never throws.
  */
@@ -505,7 +504,7 @@ async function askLeg(
       leg.ok = true;
       leg.citesUrl = /https?:\/\//.test(answer);
       out(`ask ${provider}: ok in ${leg.elapsedMs} ms`);
-      out(`  truncated: ${String(payload.truncated)}  totalChars: ${String(payload.totalChars)}  nextOffset: ${String(payload.nextOffset)}`);
+      out(`  totalChars: ${String(payload.totalChars)}`);
       out(`  meta: ${JSON.stringify(payload.meta)}`);
       out(`  cites URL: ${leg.citesUrl ? 'yes' : 'no'}`);
       out(`  text (first ${PREVIEW_CHARS} of ${answer.length} chars):`);

@@ -41,6 +41,18 @@ const OFFSET = z
   .describe('Character offset to continue a capped result from; use the nextOffset of the previous call.');
 
 /**
+ * `ask` is a strict object so that an argument it does not know, above all the
+ * `offset` of releases up to 0.1.2, is refused before a CLI run starts. A plain
+ * object would drop the key silently and run the whole question again (D069).
+ */
+function askUnknownKeys(issue: { code?: string; keys?: unknown }): string | undefined {
+  if (issue.code !== 'unrecognized_keys' || !Array.isArray(issue.keys)) return undefined;
+  const keys = issue.keys.map(String);
+  const named = `ask does not take ${keys.join(', ')}; nothing was run.`;
+  return keys.includes('offset') ? `${named} ask returns the whole answer in one result, so there is no next page to read.` : named;
+}
+
+/**
  * Build the six tool definitions for the given provider ids. Input schemas are
  * plain `z.object` trees with no `.refine`, `.superRefine` or `.transform`, so
  * the SDK's zod-to-JSON-Schema conversion stays predictable; cross-field rules
@@ -56,13 +68,13 @@ export function buildToolDefinitions(providerIds: ProviderIdTuple) {
       title: 'Ask a provider',
       description:
         'Ask a provider a one-shot, web-grounded question through its official CLI, using the ' +
-        "user's own login (no API key). The call blocks until the CLI answers: codex takes about " +
-        'a minute, gemini a few minutes. The *-app providers do not support ask; use research_start ' +
+        "user's own login (no API key). The call blocks until the CLI answers: a short question takes " +
+        'about a minute, a broad one can take ten minutes or more. The *-app providers do not support ask; use research_start ' +
         'with them instead. The CLIs run headless with no shell and no approval channel, and the ' +
         'server prepends a fixed preamble saying so, so ask questions that web search can answer. ' +
-        "The answer is capped at the server's output cap; when the result has a non-null " +
-        'nextOffset, call again with offset=nextOffset to read the rest.',
-      inputSchema: z.object({
+        'The result holds the whole answer, however long; it is not stored, so calling again runs ' +
+        'the question again and returns a different answer.',
+      inputSchema: z.strictObject({
         provider: provider.describe('Provider id as listed by list_providers (a *-cli provider).'),
         prompt: z.string().min(1).max(32000).describe('The question to ask, self-contained.'),
         model: z
@@ -78,8 +90,7 @@ export function buildToolDefinitions(providerIds: ProviderIdTuple) {
           .enum(EFFORT_LEVELS)
           .optional()
           .describe('Reasoning effort hint; omit for the provider default.'),
-        offset: OFFSET,
-      }),
+      }, { error: askUnknownKeys }),
       annotations: { readOnlyHint: true, openWorldHint: true, idempotentHint: false },
     },
     research_start: {
@@ -187,7 +198,7 @@ export function buildInstructions(input: {
 }): string {
   return [
     "sidequest-mcp lets you consult other AI providers through the user's own subscriptions and CLI logins; it needs no API keys and never reads credentials.",
-    `ask sends a one-shot, web-grounded question to a CLI provider (${listIds(input.askProviderIds)}); it may take minutes, and a long answer is paged with offset.`,
+    `ask sends a one-shot, web-grounded question to a CLI provider (${listIds(input.askProviderIds)}); it may take many minutes and returns the whole answer in one result.`,
     `Research is by handoff to an app provider (${listIds(input.researchProviderIds)}): research_start returns the prompt to paste and the app URL, the user runs Deep Research in the app and copies the report, research_import stores it, research_status shows the job state and research_result returns the report.`,
     'list_providers shows the health of every provider and the exact command that fixes it; call it first when a provider is not ready.',
   ].join('\n');

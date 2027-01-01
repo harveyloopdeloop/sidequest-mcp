@@ -20,8 +20,9 @@ export interface CappedTextInput {
 
 /**
  * Cap provider text and wrap it as a successful result with the paging fields
- * (`truncated`, `totalChars`, `offset`, `nextOffset`). S02 uses it for `ask`,
- * S03 for `research_result`.
+ * (`truncated`, `totalChars`, `offset`, `nextOffset`). Only for text that is
+ * stored and can be read again at another offset: `research_result` uses it,
+ * `ask` does not (D069).
  */
 export function cappedTextResult(input: CappedTextInput): ToolResult {
   const capped = capOutput(input.text, { max: input.cap, offset: input.offset });
