@@ -61,13 +61,16 @@ import { DIST_INDEX, NO_CLIPBOARD_PATH } from './helpers/client.ts';
  * Case d spawns the written wrapper directly with a `status` frame, which
  * proves the baked-in node and host paths without Chrome. Cases l and m run a
  * copy of `dist/` laid out like the npx cache and like a global npm prefix
- * (`layoutCopy`) to prove the `_npx` refusal and the fixed extension id
- * through the real binary (M006, D042).
+ * (`layoutCopy`) to prove the `_npx` refusal, the derived extension id and the
+ * extension directory the report names through the real binary.
  */
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DIST_HOST = join(ROOT, 'dist', 'host', 'index.js');
-const MANIFEST = join(ROOT, 'extension', 'manifest.json');
+const EXTENSION_DIR = join(ROOT, 'extension');
+const MANIFEST = join(EXTENSION_DIR, 'manifest.json');
+/** What the npm package ships of `extension/` (the `files` list of package.json; test/package.test.ts pins the pack list). */
+const PACKED_EXTENSION = ['manifest.json', 'popup.html', 'popup.css', 'dist'] as const;
 /**
  * The id Chrome derives from the fixed `key` committed in extension/manifest.json.
  * T05 writes the same id into README and the manual UAT confirms
@@ -139,9 +142,9 @@ function symlinkedNodePath(tmp: string): { pathVar: string; nodeLink: string } {
 /**
  * The built package copied to `tmp/<segments>/node_modules/sidequest-mcp`, the
  * shape of a global install (`<prefix>/lib/node_modules/...`) and of the npx
- * cache (`<cache>/_npx/<hash>/node_modules/...`): `dist/` and package.json
+ * cache (`<cache>/_npx/<hash>/node_modules/...`): `dist/`, package.json
  * (dist/config.js requires `../package.json` on load, and an installed package
- * always has it), no `extension/` directory, and the two runtime dependencies
+ * always has it), the packed part of `extension/`, and the two runtime dependencies
  * symlinked into the layout's `node_modules` from the repo's (their own
  * imports resolve from the symlink targets' real paths). Returns the copy's
  * `dist/index.js`; everything lives under `tmp` and goes with it.
@@ -152,10 +155,12 @@ function layoutCopy(tmp: string, ...segments: string[]): string {
   mkdirSync(pkgDir, { recursive: true });
   cpSync(join(ROOT, 'dist'), join(pkgDir, 'dist'), { recursive: true });
   cpSync(join(ROOT, 'package.json'), join(pkgDir, 'package.json'));
+  for (const entry of PACKED_EXTENSION) {
+    cpSync(join(EXTENSION_DIR, entry), join(pkgDir, 'extension', entry), { recursive: true });
+  }
   for (const dep of ['@modelcontextprotocol', 'zod']) {
     symlinkSync(join(ROOT, 'node_modules', dep), join(modules, dep));
   }
-  assert.ok(!existsSync(join(pkgDir, 'extension')), 'a package install ships no extension/ directory');
   return join(pkgDir, 'dist', 'index.js');
 }
 
@@ -180,7 +185,7 @@ function expectReport(run: CliRun, tmp: string, nodePath: string, extensionId: s
   assert.equal(out[3], `host: ${DIST_HOST}`);
   assert.equal(out[4], `extension id: ${extensionId}`);
   assert.ok(out[5]?.includes('chrome://extensions'), out[5]);
-  assert.ok(out[5]?.includes('npm run build'), out[5]);
+  assert.ok(out[5]?.includes(`choose ${EXTENSION_DIR};`), out[5]);
 }
 
 interface HostManifest {
@@ -535,7 +540,7 @@ test('runInstallChromeHost: without --extension-id, an extension manifest that i
   }
 });
 
-test('runInstallChromeHost: a global npm install (no extension manifest on disk) uses the fixed extension id, silently', (t) => {
+test('runInstallChromeHost: a copy with no extension manifest on disk uses the fixed extension id, and the next line says how to get the extension', (t) => {
   const tmp = scratch(t);
   const hostPath = join(tmp, 'prefix', 'lib', 'node_modules', 'sidequest-mcp', 'dist', 'host', 'index.js');
   mkdirSync(dirname(hostPath), { recursive: true });
@@ -544,12 +549,14 @@ test('runInstallChromeHost: a global npm install (no extension manifest on disk)
   assert.ok(!existsSync(absent));
   const deps = fakeDeps(tmp, { hostPath, manifestPath: absent });
   assert.equal(runInstallChromeHost(['--hosts-dir', join(tmp, 'hosts')], deps), 0);
-  assert.deepEqual(deps.err, [], 'a clean package install prints nothing on stderr');
+  assert.deepEqual(deps.err, [], 'nothing on stderr');
   expectManifest(manifestOf(tmp), wrapperOf(tmp), FIXED_EXTENSION_ID);
   assert.ok(readFileSync(wrapperOf(tmp), 'utf8').includes(`"${hostPath}"`), 'the wrapper bakes the global-install host path');
   assert.equal(deps.out.length, 6);
   assert.equal(deps.out[3], `host: ${hostPath}`);
   assert.equal(deps.out[4], `extension id: ${FIXED_EXTENSION_ID}`);
+  assert.ok(deps.out[5]?.startsWith('next: this copy has no extension/ directory'), deps.out[5]);
+  assert.ok(deps.out[5]?.includes('npm install -g sidequest-mcp'), deps.out[5]);
 });
 
 test('runInstallChromeHost: a host path under the npx cache is refused before anything is written, even with a valid --extension-id', (t) => {
@@ -840,7 +847,7 @@ test('l. a dist copy under an _npx cache layout: install exits 1 with the npm in
   assert.ok(!existsSync(join(tmp, 'hosts')), 'no hosts dir created');
 });
 
-test('m. a dist copy under a global-install prefix layout with no extension manifest: install exits 0 with the fixed id and the copied host path; --uninstall removes both files', (t) => {
+test('m. a package copy under a global-install prefix layout: install exits 0 with the derived id, the copied host path and the packaged extension directory to load; --uninstall removes both files', (t) => {
   const tmp = scratch(t);
   const index = layoutCopy(tmp, 'prefix', 'lib');
   const run = runCli(tmp, installArgs(tmp), NO_CLIPBOARD_PATH, index);
@@ -864,6 +871,11 @@ test('m. a dist copy under a global-install prefix layout with no extension mani
   assert.equal(out[4], 'extension id: ohehjffajkjjoiafecjhebejcdbpjiji');
   assert.equal(out[4], `extension id: ${EXPECTED_EXTENSION_ID}`);
   assert.ok(out[5]?.includes('chrome://extensions'), out[5]);
+  const extensionDir = realpathSync(join(dirname(index), '..', 'extension'));
+  assert.ok(out[5]?.includes(`choose ${extensionDir};`), out[5]);
+  for (const file of ['manifest.json', 'popup.html', 'popup.css', 'dist/worker.js', 'dist/popup.js']) {
+    assert.ok(existsSync(join(extensionDir, file)), `${file} must be in the directory Chrome loads`);
+  }
   expectManifest(manifestOf(tmp), wrapperOf(tmp), EXPECTED_EXTENSION_ID);
   const wrapper = readFileSync(wrapperOf(tmp), 'utf8');
   assert.equal(wrapper.split('\n')[2], `exec "${process.execPath}" "${hostPath}" "$@"`, wrapper);

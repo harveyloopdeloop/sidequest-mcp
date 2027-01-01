@@ -23,6 +23,19 @@ sidequest-mcp is an MCP server that consults other AI providers through the offi
 - `npm test` builds, then runs the offline suite. The fake `codex`, `agy` and `pbcopy` shims under `test/shims/` stand in for the real CLIs, so it needs no CLI, no login, no Chrome and no clipboard.
 - `npm run smoke:live` is manual only: it spends real quota against the real CLIs and apps and never runs in CI.
 
+### Running Claude Code and Chrome against a clone
+
+```sh
+git clone https://github.com/harveyloopdeloop/sidequest-mcp.git
+cd sidequest-mcp
+npm ci && npm run build
+```
+
+- MCP server: an entry with `"command": "node"` and `"args": ["/ABSOLUTE/PATH/TO/sidequest-mcp/dist/index.js"]`.
+- Native messaging host: `node dist/index.js install-chrome-host`. It replaces the registration of a global install; run `sidequest-mcp install-chrome-host` to switch back.
+- Extension: load the clone's `extension/` directory unpacked. It has the same id as the packaged one, so remove the packaged one from `chrome://extensions` first. After a change, run `npm run build` and press the reload button there.
+- `npx sidequest-mcp` does not work inside a clone: npm resolves the name to the clone itself and finds no command.
+
 ## Adding a provider
 
 1. Implement `ProviderModule` from `src/providers/types.ts`: `id`, `displayName`, `auth`, the optional `ask` or `research` capability, and `healthcheck`. Capabilities are derived from the members you implement; there is no separate capability list to maintain.

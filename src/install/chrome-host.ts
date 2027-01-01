@@ -30,9 +30,10 @@ import { defaultManifestPath, EXTENSION_ID_PATTERN, FIXED_EXTENSION_ID, extensio
  * browser's NativeMessagingHosts directory. The host must come from a global
  * npm install or a clone (D042, R027): a host path under the npx cache
  * (`_npx`) is refused before anything is written, because npm evicts that
- * directory; without `--extension-id` and without `extension/manifest.json`
- * on disk (a package install ships `dist/` only) the id of the committed key,
- * `FIXED_EXTENSION_ID`, is used.
+ * directory. Both routes have the built `extension/` directory next to
+ * `dist/`, so the report ends with the directory to load in Chrome; a copy
+ * without `extension/manifest.json` falls back to the id of the committed
+ * key, `FIXED_EXTENSION_ID`.
  *
  * Nothing here spawns a process. Success output goes through `writeSync(1,
  * …)` (the entry point never touches `process.stdout`: on the serve path fd 1
@@ -230,7 +231,7 @@ export interface InstallDeps {
   execPath: string;
   /** Absolute path of the built host, baked into the wrapper. */
   hostPath: string;
-  /** Absolute path of the extension manifest the default id is derived from. */
+  /** Absolute path of the extension manifest the default id is derived from; its directory is the one to load in Chrome. */
   manifestPath: string;
   /** One stdout line without its newline (the success report). */
   stdout: (line: string) => void;
@@ -318,8 +319,8 @@ function uninstall(paths: readonly string[], deps: InstallDeps): number {
  * the npx cache (`_npx`, nothing written), an extension manifest that is
  * present but unreadable, or a failed write (the message names the path), 0
  * after both files are in place or after `--uninstall`. Without
- * `--extension-id`, an extension manifest that is not on disk (a package
- * install) means `FIXED_EXTENSION_ID`; a present manifest stays authoritative.
+ * `--extension-id`, an extension manifest that is not on disk means
+ * `FIXED_EXTENSION_ID`; a present manifest stays authoritative.
  */
 export function runInstallChromeHost(argv: readonly string[], deps: InstallDeps): number {
   let options: InstallOptions;
@@ -355,13 +356,14 @@ export function runInstallChromeHost(argv: readonly string[], deps: InstallDeps)
     return 1;
   }
 
+  const hasExtension = existsSync(deps.manifestPath);
   let extensionId = options.extensionId;
   if (extensionId === undefined) {
-    if (!existsSync(deps.manifestPath)) {
-      // A package install ships dist/ only, so there is no extension manifest
-      // to derive the id from: the id of the committed key is used, silently
-      // (the `extension id:` report line shows it). A manifest that is present
-      // stays authoritative, and a present-but-broken one is still an error.
+    if (!hasExtension) {
+      // A copy without the extension directory has no manifest to derive the
+      // id from: the id of the committed key is used (the `extension id:` and
+      // `next:` report lines show it). A manifest that is present stays
+      // authoritative, and a present-but-broken one is still an error.
       extensionId = FIXED_EXTENSION_ID;
     } else {
       try {
@@ -396,7 +398,9 @@ export function runInstallChromeHost(argv: readonly string[], deps: InstallDeps)
   deps.stdout(`host: ${deps.hostPath}`);
   deps.stdout(`extension id: ${extensionId}`);
   deps.stdout(
-    'next: run npm run build, open chrome://extensions, enable Developer mode and load the extension/ directory unpacked; it must show the extension id above',
+    hasExtension
+      ? `next: open chrome://extensions, enable Developer mode, press Load unpacked and choose ${dirname(deps.manifestPath)}; it must show the extension id above`
+      : 'next: this copy has no extension/ directory; install it with npm install -g sidequest-mcp and run sidequest-mcp install-chrome-host again',
   );
   return 0;
 }

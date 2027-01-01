@@ -1,6 +1,6 @@
 {
   "name": "sidequest-mcp",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Consult other AI providers through the official CLIs you already pay for; Deep Research by handoff to the ChatGPT, Gemini and Claude apps.",
   "keywords": [
     "mcp",
@@ -25,7 +25,11 @@
     "sidequest-mcp-host": "dist/host/index.js"
   },
   "files": [
-    "dist"
+    "dist",
+    "extension/manifest.json",
+    "extension/popup.html",
+    "extension/popup.css",
+    "extension/dist"
   ],
   "exports": {
     "./jobs/store": "./dist/jobs/store.js",

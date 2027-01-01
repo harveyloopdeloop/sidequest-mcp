@@ -2,8 +2,8 @@
   "mcpServers": {
     "sidequest-mcp": {
       "type": "stdio",
-      "command": "npx",
-      "args": ["-y", "sidequest-mcp"]
+      "command": "sidequest-mcp",
+      "args": []
     }
   }
 }

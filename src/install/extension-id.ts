@@ -20,9 +20,8 @@ export const EXTENSION_ID_PATTERN = /^[a-p]{32}$/;
 
 /**
  * The id Chrome derives from the fixed `key` committed in extension/manifest.json.
- * `install-chrome-host` uses it when that manifest is not on disk: a package
- * install (`npm install -g sidequest-mcp`) ships `dist/` only, so there is no
- * manifest to read, while a clone keeps deriving the id from the file. The
+ * `install-chrome-host` uses it when that manifest is not on disk; the npm
+ * package and a clone both have the file and derive the id from it. The
  * install suite pins this constant equal to
  * `extensionIdFromKey(readExtensionKey(MANIFEST))`, so it cannot drift from the key.
  */
@@ -66,7 +65,7 @@ export function readExtensionKey(manifestPath: string): string {
   return key;
 }
 
-/** The repo's `extension/manifest.json`, resolved from `src/install/` and from `dist/install/` alike. */
+/** The package's or the clone's `extension/manifest.json`, resolved from `src/install/` and from `dist/install/` alike. */
 export function defaultManifestPath(): string {
   return fileURLToPath(new URL('../../extension/manifest.json', import.meta.url));
 }

@@ -6,6 +6,21 @@ All notable changes to sidequest-mcp are recorded here. The format follows Keep 
 
 Nothing yet.
 
+## [0.1.2] - 2027-01-01
+
+### Added
+
+- The npm package includes the built Chrome extension, so the popup no longer needs a clone or a build.
+
+### Changed
+
+- `install-chrome-host` ends with the exact extension directory to load in Chrome, and the popup's connection errors name the `sidequest-mcp install-chrome-host` command instead of commands for a clone.
+- README and the examples describe one install, `npm install -g sidequest-mcp`, for the server, the native messaging host and the extension. An existing `npx -y sidequest-mcp` entry keeps working. Running from a clone is described in CONTRIBUTING.
+
+### Fixed
+
+- The advice for a Claude Code launched from the GUI: naming only the command absolutely still failed when `node` was not on the PATH, so the entry now names `node` and the server file.
+
 ## [0.1.1] - 2027-01-01
 
 ### Changed
@@ -29,4 +44,5 @@ Withdrawn from npm and replaced by 0.1.1, which has the same behaviour. The entr
 - README, CONTRIBUTING, SECURITY and this changelog.
 - Published to npm as `sidequest-mcp`: a `.mcp.json` entry with `npx -y sidequest-mcp` starts the server. The native messaging host is installed with `npm install -g sidequest-mcp` and `sidequest-mcp install-chrome-host`, or from a clone; the installer refuses to bake a path under the npx cache. The repository is public on GitHub; there is no MCP Registry listing or Chrome Web Store item, and the extension is loaded unpacked from a clone.
 
+[0.1.2]: https://github.com/harveyloopdeloop/sidequest-mcp/releases/tag/v0.1.2
 [0.1.1]: https://github.com/harveyloopdeloop/sidequest-mcp/releases/tag/v0.1.1

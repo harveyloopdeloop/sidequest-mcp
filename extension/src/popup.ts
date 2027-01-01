@@ -29,8 +29,8 @@ const SHORT_REPORT_CHARS = 200;
 const PREVIEW_LINES = 3;
 /** Longest preview line before it is clipped. */
 const PREVIEW_LINE_CHARS = 160;
-/** The install command, as README documents it, run in the sidequest-mcp checkout. */
-const INSTALL_COMMAND = 'node dist/index.js install-chrome-host';
+/** The install command of the global npm install, as README documents it. */
+const INSTALL_COMMAND = 'sidequest-mcp install-chrome-host';
 const REFRESH_MESSAGE: RefreshMessage = { type: 'refresh' };
 
 function byId<T extends HTMLElement>(id: string): T {
@@ -104,22 +104,23 @@ function showListError(error: SnapshotError): void {
     case 'host-missing':
       showNotice(
         'error',
-        ['The native messaging host is not installed for this extension. In the sidequest-mcp checkout run:'],
+        ['The native messaging host is not installed for this extension. In a terminal run:'],
         INSTALL_COMMAND,
       );
       break;
     case 'host-forbidden':
       showNotice(
         'error',
-        [`The installed host manifest does not allow this extension (id ${chrome.runtime.id}). In the sidequest-mcp checkout run:`],
+        [`The installed host manifest does not allow this extension (id ${chrome.runtime.id}). In a terminal run:`],
         `${INSTALL_COMMAND} --extension-id ${chrome.runtime.id}`,
       );
       break;
     case 'transport':
-      showNotice('error', [
-        `Could not talk to the native messaging host: ${error.message}`,
-        'Run npm run build in the sidequest-mcp checkout, then open this popup again.',
-      ]);
+      showNotice(
+        'error',
+        [`Could not talk to the native messaging host: ${error.message}`, 'Register it again, then reopen this popup. In a terminal run:'],
+        INSTALL_COMMAND,
+      );
       break;
     case 'host-error':
       showNotice('error', [`${error.code ?? 'error'}: ${error.message}`, `fix: ${error.fix ?? 'see the server log'}`]);

@@ -6,56 +6,63 @@ sidequest-mcp is an MCP server that lets Claude Code consult other AI providers 
 
 ## Status
 
-- Version 0.1.1, published to npm as `sidequest-mcp` and developed in this GitHub repository: install with a one-line `.mcp.json` entry that runs `npx -y sidequest-mcp`, as described below. No MCP Registry listing and no Chrome Web Store item; the Chrome extension is loaded unpacked from a clone.
+- Version 0.1.2, published to npm as `sidequest-mcp` and developed in this GitHub repository: install it once with `npm install -g sidequest-mcp`, as described below. No MCP Registry listing and no Chrome Web Store item; the Chrome extension comes in the npm package and is loaded unpacked.
 - What ships: a stdio MCP server for Claude Code, the tested client, where the tools appear as `mcp__sidequest-mcp__<tool>`; a Chrome extension for the Deep Research handoff with its native messaging host; and the `install-chrome-host` installer that registers the host with Chrome.
 - Node >= 22.18. CI runs Node 22 and 24; the dev machine runs Node 26.
 - macOS tested. The clipboard copy of the research prompt uses `pbcopy`; on Linux `meta.clipboard` reports `skipped` and everything else behaves the same. Windows is not supported: the `ask` runner relies on POSIX process groups.
 
 ## Install into Claude Code
 
-1. Open (or create) the `.mcp.json` file in the root of the project where you want the tools, and copy the `sidequest-mcp` object from [`examples/claude-code.mcp.json`](examples/claude-code.mcp.json) into its `mcpServers` object. Keep every other entry as it is. `claude mcp add` is not recommended: it rewrites the whole file and has been reported to replace `${VAR}` placeholders in other entries. The entry runs `npx -y sidequest-mcp`: Node >= 22.18 supplies `npx`, which downloads the package from npm on the first start and caches it, so there is nothing to clone, build or replace.
+One global install brings the MCP server, the Chrome native messaging host and the Chrome extension, so all three have the same version.
+
+1. Install the package (Node >= 22.18):
+
+   ```sh
+   npm install -g sidequest-mcp
+   ```
+
+2. Register the server in Claude Code for all your projects:
+
+   ```sh
+   claude mcp add --scope user sidequest-mcp -- sidequest-mcp
+   ```
+
+   For one project only, copy the `sidequest-mcp` object from [`examples/claude-code.mcp.json`](examples/claude-code.mcp.json) into the `mcpServers` object of the project's `.mcp.json` instead, and keep every other entry as it is. Edit that file by hand: `claude mcp add --scope project` rewrites it and has been reported to replace `${VAR}` placeholders in other entries.
 
    ```json
    {
      "mcpServers": {
        "sidequest-mcp": {
          "type": "stdio",
-         "command": "npx",
-         "args": ["-y", "sidequest-mcp"]
+         "command": "sidequest-mcp",
+         "args": []
        }
      }
    }
    ```
 
-2. If Claude Code is launched from the GUI rather than a terminal, `npx` may not be on its PATH. Use the absolute command instead, for example on Apple Silicon with Homebrew:
+3. Start a new Claude Code session. With a project entry it asks once whether to use the project's MCP servers; approve `sidequest-mcp`.
 
-   ```json
-   "command": "/opt/homebrew/bin/npx"
-   ```
+4. Call `list_providers`. Every provider shows its health and the exact command that fixes it; CLI providers also show the resolved binary path.
 
-3. From a clone (for development and for the Chrome extension): clone the repository and build the server in its root, which produces `dist/index.js`, then use `"command": "node"` with the built file as the only argument. Replace the placeholder with the absolute path of the built `dist/index.js`; if `node` is not on Claude Code's PATH, name it absolutely too, for example `/opt/homebrew/bin/node`.
+The CLIs themselves are installed and logged in outside this server: `brew install --cask codex` then `codex login`; `brew install --cask antigravity-cli` then `agy login`. The popup for the Deep Research handoff is optional; see [Chrome extension](#chrome-extension). The config file, the env-override form and the rules behind each key are in [`examples/README.md`](examples/README.md).
 
-   ```sh
-   git clone https://github.com/harveyloopdeloop/sidequest-mcp.git
-   cd sidequest-mcp
-   npm ci && npm run build
-   ```
+If the server does not start when Claude Code is launched from the GUI rather than a terminal, `node` is probably not on its PATH. Name both files absolutely in the entry; `command -v node` and `npm root -g` print the two locations, for example on Apple Silicon with Homebrew:
 
-   ```json
-   "sidequest-mcp": {
-     "type": "stdio",
-     "command": "node",
-     "args": ["/ABSOLUTE/PATH/TO/sidequest-mcp/dist/index.js"]
-   }
-   ```
+```json
+"command": "/opt/homebrew/bin/node",
+"args": ["/opt/homebrew/lib/node_modules/sidequest-mcp/dist/index.js"]
+```
 
-4. Start `claude` in that project. It asks once whether to use the project's MCP servers; approve `sidequest-mcp`.
+To update, run `npm install -g sidequest-mcp@latest`, start a new Claude Code session and, if you use the extension, press its reload button in `chrome://extensions`.
 
-5. Call `list_providers`. Every provider shows its health and the exact command that fixes it; CLI providers also show the resolved binary path.
+To uninstall, run these in order, then remove the extension in `chrome://extensions`:
 
-The popup that moves the Deep Research handoff out of the conversation is optional and installed separately; see [Chrome extension](#chrome-extension).
-
-The CLIs themselves are installed and logged in outside this server: `brew install --cask codex` then `codex login`; `brew install --cask antigravity-cli` then `agy login`. The config file, the env-override form and the rules behind each key are in [`examples/README.md`](examples/README.md).
+```sh
+sidequest-mcp install-chrome-host --uninstall
+claude mcp remove --scope user sidequest-mcp
+npm uninstall -g sidequest-mcp
+```
 
 ## Providers
 
@@ -121,29 +128,19 @@ Import rules, each rejection an `ImportRejected` with a `fix`:
 
 ## Chrome extension
 
-`extension/` holds a thin Manifest V3 extension for the handoff step: an action popup that lists the research jobs waiting for you, copies their prompts and pastes the finished reports back, so the copy, the app visit and the import no longer pass through the Claude Code conversation. It asks for exactly five permissions (`nativeMessaging`, `clipboardRead`, `clipboardWrite`, `storage`, `alarms`), has no content scripts, no host permissions and no network access: it never reads a page, opens a connection or drives the app. Every copy, paste and submit is your own click; the extension only moves text between your clipboard and the job store, through the native messaging host described below.
+The package includes a thin Manifest V3 extension for the handoff step: an action popup that lists the research jobs waiting for you, copies their prompts and pastes the finished reports back, so the copy, the app visit and the import no longer pass through the Claude Code conversation. It asks for exactly five permissions (`nativeMessaging`, `clipboardRead`, `clipboardWrite`, `storage`, `alarms`), has no content scripts, no host permissions and no network access: it never reads a page, opens a connection or drives the app. Every copy, paste and submit is your own click; the extension only moves text between your clipboard and the job store, through the native messaging host described below.
 
-Install:
+Install, after `npm install -g sidequest-mcp`:
 
-1. Register the native messaging host, from the npm package:
+1. Register the native messaging host with Chrome:
 
    ```sh
-   npm install -g sidequest-mcp
    sidequest-mcp install-chrome-host
    ```
 
-   or from a clone:
+   The command prints what it wrote and what it baked in: `wrapper:` (`~/.local/share/sidequest-mcp/chrome-host.sh`, or under `$XDG_DATA_HOME`), `manifest:` (`~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.harveyloop.sidequest_mcp.json`), `node:` and `host:` (the node binary and the `dist/host/index.js` the wrapper starts), `extension id: ohehjffajkjjoiafecjhebejcdbpjiji` and, in the `next:` line, the extension directory to load in step 2. Running it again writes the same two files byte for byte.
 
-   ```sh
-   npm run build
-   node dist/index.js install-chrome-host
-   ```
-
-   `npx sidequest-mcp install-chrome-host` is refused on purpose, because npm evicts the npx cache the wrapper would point at; the command exits without writing anything and prints the global-install fix.
-
-   The command prints what it wrote and what it baked in: `wrapper:` (`~/.local/share/sidequest-mcp/chrome-host.sh`, or under `$XDG_DATA_HOME`), `manifest:` (`~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.harveyloop.sidequest_mcp.json`), `node:` and `host:` (the node binary and the `dist/host/index.js` the wrapper starts) and `extension id: ohehjffajkjjoiafecjhebejcdbpjiji`. Running it again writes the same two files byte for byte.
-
-2. Open `chrome://extensions`, enable Developer mode, press "Load unpacked" and choose the `extension/` directory from a clone of this repository: the extension is not in the npm package. The id Chrome shows must be `ohehjffajkjjoiafecjhebejcdbpjiji`: the manifest carries a fixed `key`, so the id is the same on every machine and the host manifest's `allowed_origins` already names it. If Chrome shows another id, run the install command again with `--extension-id <id>`.
+2. Open `chrome://extensions`, enable Developer mode, press "Load unpacked" and choose the directory from the `next:` line, on Apple Silicon with Homebrew `/opt/homebrew/lib/node_modules/sidequest-mcp/extension` (in the file dialog, Cmd+Shift+G takes a pasted path). The id Chrome shows must be `ohehjffajkjjoiafecjhebejcdbpjiji`: the manifest carries a fixed `key`, so the id is the same on every machine and the host manifest's `allowed_origins` already names it. If Chrome shows another id, run the install command again with `--extension-id <id>`.
 
 3. Pin the toolbar icon. Within a minute the badge shows the number of jobs waiting for you: no badge when there are none, `!` when the host could not be reached (the popup then says why and, when the host is not installed, names the install command).
 
@@ -160,9 +157,9 @@ The native host. The host manifest names `com.harveyloop.sidequest_mcp`; the hos
 Caveats:
 
 - Chrome starts the host without Claude Code's environment. A `stateDir` passed only through `SIDEQUEST_STATE_DIR` in the `env` block of `.mcp.json` (or a `SIDEQUEST_CONFIG` path set there) does not reach the host, which then lists an empty default store. Put `stateDir` in `~/.config/sidequest-mcp/config.json`, which both the server and the host read; the popup's empty state shows the job store the host resolved, so the two can be compared.
-- The wrapper bakes in the `node` on PATH whose realpath is the running node, on Homebrew the stable `/opt/homebrew/bin/node` symlink, so `brew upgrade node` does not break it. A node reached through another path is baked in as given; run the install command again after that node moves.
+- The wrapper bakes in the `node` on PATH whose realpath is the running node, on Homebrew the stable `/opt/homebrew/bin/node` symlink, so `brew upgrade node` does not break it. A node reached through another path is baked in as given; run the install command again after that node moves. With a version manager such as nvm, global packages belong to one Node version: after switching, install the package again, run the install command again and load the extension from the new directory.
 - Google Chrome on macOS only in this version. Another Chromium browser can be pointed at with `--hosts-dir <its NativeMessagingHosts directory>`; this is untested.
-- `sidequest-mcp install-chrome-host --uninstall` (or `node dist/index.js install-chrome-host --uninstall` from a clone) removes exactly the two files, the wrapper and the host manifest, and reports each as `removed:` or `absent:`. The extension itself is removed in `chrome://extensions`.
+- `sidequest-mcp install-chrome-host --uninstall` removes exactly the two files, the wrapper and the host manifest, and reports each as `removed:` or `absent:`. The extension itself is removed in `chrome://extensions`.
 
 ## Configuration
 
@@ -192,8 +189,8 @@ Any `SIDEQUEST_*` variable can be passed in the `.mcp.json` entry's `env` block;
 ```json
 "sidequest-mcp": {
   "type": "stdio",
-  "command": "npx",
-  "args": ["-y", "sidequest-mcp"],
+  "command": "sidequest-mcp",
+  "args": [],
   "env": { "SIDEQUEST_OUTPUT_CAP": "40000", "SIDEQUEST_ENABLED_PROVIDERS": "codex-cli,gemini-cli" }
 }
 ```
@@ -224,6 +221,8 @@ What follows describes what the software does, checked against the vendors' term
 - The executable proofs: `test/guards.test.ts` (no credential paths, no forbidden flags, only two spawning files), `test/argv.test.ts` (the exact argument arrays), `test/extension.manifest.test.ts` (the five permissions, no content scripts, no host permissions), `test/install-chrome-host.test.ts` (exactly the two files, byte-identical on a re-run) and `test/package.test.ts` (the package metadata and the npm pack list).
 
 ## Testing and live checks
+
+These commands run in a clone of this repository; [CONTRIBUTING.md](CONTRIBUTING.md) has the setup, including how to run Claude Code and Chrome against a clone.
 
 - `npm test` builds the server and runs the suite offline. Fake `codex`, `agy` and `pbcopy` shims under `test/shims/` stand in for the real CLIs, so it passes on a clean machine with nothing installed and never touches your clipboard or your quota. 536 offline cases.
 - `npm run typecheck` type-checks `src/`, `test/` and `scripts/`.

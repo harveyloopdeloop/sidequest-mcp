@@ -44,7 +44,7 @@ test('package.json runtime contract: engines, both bins, files, exports map', ()
   assert.equal(bin['sidequest-mcp'], 'dist/index.js');
   assert.equal(bin['sidequest-mcp-host'], 'dist/host/index.js');
   assert.deepEqual(Object.keys(bin).sort(), ['sidequest-mcp', 'sidequest-mcp-host']);
-  assert.deepEqual(pkg.files, ['dist']);
+  assert.deepEqual(pkg.files, ['dist', 'extension/manifest.json', 'extension/popup.html', 'extension/popup.css', 'extension/dist']);
   // No "." entry on purpose: dist/index.js is started by path, the store is
   // the one module another package may import, and package.json stays
   // readable for version checks. Everything else in dist/ is sealed.
@@ -148,7 +148,7 @@ test('examples/ ships config.example.json, claude-code.mcp.json and README.md, a
   assert.equal(typeof readJson('examples', 'claude-code.mcp.json'), 'object');
 });
 
-test('examples/claude-code.mcp.json is exactly mcpServers.sidequest-mcp: stdio, npx, args ["-y", "sidequest-mcp"], no env', () => {
+test('examples/claude-code.mcp.json is exactly mcpServers.sidequest-mcp: stdio, the global sidequest-mcp command, no args, no env', () => {
   const root = readJson('examples', 'claude-code.mcp.json');
   assert.deepEqual(Object.keys(root), ['mcpServers']);
   const servers = root.mcpServers as Record<string, unknown>;
@@ -156,8 +156,8 @@ test('examples/claude-code.mcp.json is exactly mcpServers.sidequest-mcp: stdio, 
   const entry = servers['sidequest-mcp'] as Record<string, unknown>;
   assert.deepEqual(Object.keys(entry).sort(), ['args', 'command', 'type']);
   assert.equal(entry.type, 'stdio');
-  assert.equal(entry.command, 'npx');
-  assert.deepEqual(entry.args, ['-y', 'sidequest-mcp'], 'the npx entry needs no path to replace');
+  assert.equal(entry.command, 'sidequest-mcp', 'the bin of the global install: no path to replace');
+  assert.deepEqual(entry.args, []);
   assert.equal('env' in entry, false, 'no env block: configuration goes through the config file');
 });
 
@@ -219,9 +219,10 @@ test('the 12-key config table is byte-identical in src/config.ts, README.md and 
 });
 
 // ---------------------------------------------------------------------------
-// npm pack file list: the tarball carries package.json, README.md, LICENSE
-// and the built dist/**/*.js, nothing else. Needs dist/ built, which
-// `npm test` does first.
+// npm pack file list: the tarball carries package.json, README.md, LICENSE,
+// the built dist/**/*.js and the extension as Chrome loads it (manifest,
+// popup page, built modules), nothing else. Needs dist/ and extension/dist/
+// built, which `npm test` does first.
 // ---------------------------------------------------------------------------
 
 const NPM = process.platform === 'win32' ? 'npm.cmd' : 'npm';
@@ -236,11 +237,20 @@ interface PackReport {
 }
 
 /** Top-level entries that must never be packed, by path prefix. */
-const NEVER_PACKED_PREFIXES = ['src/', 'test/', 'scripts/', 'examples/', 'extension/', '.github'] as const;
+const NEVER_PACKED_PREFIXES = ['src/', 'test/', 'scripts/', 'examples/', 'extension/src/', '.github'] as const;
+/** The loadable extension, file by file: everything manifest.json and popup.html refer to. */
+const PACKED_EXTENSION = [
+  'extension/dist/host-client.js',
+  'extension/dist/popup.js',
+  'extension/dist/worker.js',
+  'extension/manifest.json',
+  'extension/popup.css',
+  'extension/popup.html',
+] as const;
 /** Extensions that must never be packed: sources, source maps, declaration files. */
 const NEVER_PACKED_SUFFIXES = ['.ts', '.map', '.d.ts'] as const;
 
-test('npm pack --dry-run lists only package.json, README.md, LICENSE and dist/**/*.js, with both bin targets and dist/jobs/store.js present', () => {
+test('npm pack --dry-run lists only package.json, README.md, LICENSE, dist/**/*.js and the loadable extension, with both bin targets and dist/jobs/store.js present', () => {
   const result = spawnSync(NPM, ['pack', '--dry-run', '--json', '--ignore-scripts'], {
     cwd: ROOT,
     encoding: 'utf8',
@@ -258,8 +268,13 @@ test('npm pack --dry-run lists only package.json, README.md, LICENSE and dist/**
   for (const name of ['package.json', 'README.md', 'LICENSE']) {
     assert.ok(paths.includes(name), `${name} must be packed; got: ${paths.join(', ')}`);
   }
+  assert.deepEqual(
+    paths.filter((path) => path.startsWith('extension/')),
+    [...PACKED_EXTENSION],
+    'exactly the loadable extension is packed',
+  );
   const unexpected = paths.filter(
-    (path) => !(path === 'package.json' || path === 'README.md' || path === 'LICENSE' || /^dist\/.*\.js$/.test(path)),
+    (path) => !path.startsWith('extension/') && !(path === 'package.json' || path === 'README.md' || path === 'LICENSE' || /^dist\/.*\.js$/.test(path)),
   );
   assert.deepEqual(unexpected, [], `unexpected files in the tarball: ${unexpected.join(', ')}`);
   for (const path of paths) {
