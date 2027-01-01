@@ -13,7 +13,9 @@ Nothing yet.
 - The `author` field of `package.json` is the name only. Questions and bug reports go through GitHub issues, vulnerability reports through GitHub private vulnerability reporting (see SECURITY.md).
 - The package contract checks (the `package.json` fields, the version shared with the extension manifest and this changelog, the config key table and the npm pack list) are in `test/package.test.ts`; documentation wording is no longer pinned by tests.
 
-## [0.1.0] - 2026-12-31
+## 0.1.0 - 2026-12-31 [YANKED]
+
+Withdrawn from npm and replaced by 0.1.1, which has the same behaviour. The entry stays as the record of what that version contained.
 
 ### Added
 
@@ -28,4 +30,3 @@ Nothing yet.
 - Published to npm as `sidequest-mcp`: a `.mcp.json` entry with `npx -y sidequest-mcp` starts the server. The native messaging host is installed with `npm install -g sidequest-mcp` and `sidequest-mcp install-chrome-host`, or from a clone; the installer refuses to bake a path under the npx cache. The repository is public on GitHub; there is no MCP Registry listing or Chrome Web Store item, and the extension is loaded unpacked from a clone.
 
 [0.1.1]: https://github.com/harveyloopdeloop/sidequest-mcp/releases/tag/v0.1.1
-[0.1.0]: https://www.npmjs.com/package/sidequest-mcp/v/0.1.0
