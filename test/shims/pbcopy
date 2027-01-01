@@ -1,0 +1,40 @@
+#!/bin/sh
+# Fake `pbcopy` for the sidequest-mcp tests. POSIX sh only (dash on CI).
+# The real /usr/bin/pbcopy would overwrite the developer's clipboard, so the tests
+# put this shim on a PATH that never contains /usr/bin (test/helpers/client.ts).
+# SHIM_LOG: when set, every invocation appends "pbcopy <args>" to that file; in ok
+#   mode the stdin bytes are written to "$SHIM_LOG.clip" exactly as received.
+# SHIM_CLIP_MODE: ok (default) | timeout | fail; anything else exits 3.
+if [ -n "${SHIM_LOG:-}" ]; then
+  printf '%s %s\n' pbcopy "$*" >> "$SHIM_LOG"
+fi
+mode="${SHIM_CLIP_MODE:-ok}"
+case "$mode" in
+  ok)
+    if [ -n "${SHIM_LOG:-}" ]; then
+      cat > "$SHIM_LOG.clip"
+    else
+      cat > /dev/null
+    fi
+    exit 0
+    ;;
+  timeout)
+    # Drain stdin like the real tool, log the pid, then hang: exec so the
+    # runner's group SIGKILL hits the sleep itself.
+    cat > /dev/null
+    if [ -n "${SHIM_LOG:-}" ]; then
+      printf 'pids %s\n' "$$" >> "$SHIM_LOG"
+    fi
+    exec sleep 60
+    ;;
+  fail)
+    cat > /dev/null
+    # An email on stderr: the tests assert it never reaches a clipboard outcome.
+    echo 'shim pbcopy failed for shim@example.com' >&2
+    exit 1
+    ;;
+  *)
+    echo "shim: unknown SHIM_CLIP_MODE $mode" >&2
+    exit 3
+    ;;
+esac

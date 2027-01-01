@@ -1,0 +1,14 @@
+{
+  "outputCap": 20000,
+  "binDirs": ["/opt/homebrew/bin", "/usr/local/bin"],
+  "binPaths": {},
+  "healthTimeoutMs": 5000,
+  "askTimeoutMs": 600000,
+  "clipboard": true,
+  "importMaxBytes": 2097152,
+  "enabledProviders": ["codex-cli", "gemini-cli", "chatgpt-app", "gemini-app", "claude-app"],
+  "providers": {
+    "codex-cli": { "defaultEffort": "medium" },
+    "gemini-cli": { "defaultEffort": "medium" }
+  }
+}

@@ -1,0 +1,26 @@
+# Changelog
+
+All notable changes to sidequest-mcp are recorded here. The format follows Keep a Changelog, and the project uses semantic versioning.
+
+## [Unreleased]
+
+### Changed
+
+- The `author` field of `package.json` is the name only. Questions and bug reports go through GitHub issues, vulnerability reports through GitHub private vulnerability reporting (see SECURITY.md).
+- The package contract checks (the `package.json` fields, the version shared with the extension manifest and this changelog, the config key table and the npm pack list) are in `test/package.test.ts`; documentation wording is no longer pinned by tests.
+
+## [0.1.0] - 2026-12-31
+
+### Added
+
+- A stdio MCP server with six tools: `ask`, `research_start`, `research_status`, `research_result`, `research_import` and `list_providers`.
+- Five providers in fixed order: `codex-cli` (Codex CLI), `gemini-cli` (the Antigravity CLI, `agy`), `chatgpt-app`, `gemini-app` and `claude-app`.
+- Headless hardening for `ask`: every prompt carries a fixed server-side preamble telling the model it has no shell, file system or approval channel and must answer from web search; codex runs with `--disable shell_tool --disable unified_exec` and `approval_policy` set to `never` inside its read-only sandbox, and agy runs in print mode with slash commands disabled (its `--mode plan` flag was inert there and is gone).
+- Deep Research by handoff: `research_start` returns the prompt and the app URL, `research_import` stores the finished report under the job, and `research_result` pages it; jobs live in an on-disk job store (0700 directories, 0600 files, atomic writes).
+- An optional config file and `SIDEQUEST_*` environment overrides for every key, with a constant health line per provider in `list_providers`.
+- A Chrome extension for the handoff step (Manifest V3, fixed extension id, exactly five permissions, no content scripts), the native messaging host `sidequest-mcp-host`, and the `install-chrome-host` subcommand that registers it.
+- An offline test suite with fake `codex`, `agy` and `pbcopy` shims, and a GitHub Actions matrix on Node 22 and 24.
+- README, CONTRIBUTING, SECURITY and this changelog.
+- Published to npm as `sidequest-mcp`: a `.mcp.json` entry with `npx -y sidequest-mcp` starts the server. The native messaging host is installed with `npm install -g sidequest-mcp` and `sidequest-mcp install-chrome-host`, or from a clone; the installer refuses to bake a path under the npx cache. The repository is public on GitHub; there is no MCP Registry listing or Chrome Web Store item, and the extension is loaded unpacked from a clone.
+
+[0.1.0]: https://www.npmjs.com/package/sidequest-mcp/v/0.1.0

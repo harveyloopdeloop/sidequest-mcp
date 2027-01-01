@@ -1,0 +1,85 @@
+#!/bin/sh
+# Fake `codex` for the sidequest-mcp tests. POSIX sh only (dash on CI).
+# SHIM_LOG: when set, every invocation appends "codex <args>" to that file.
+# SHIM_MODE: ok (default) | not-logged-in | timeout; anything else exits 3.
+# SHIM_ASK_MODE: ok | not-logged-in | timeout | malformed for the `exec` branch only; defaults to
+#   SHIM_MODE, so a test can keep `login status` healthy while `exec` hangs or prints garbage.
+if [ -n "${SHIM_LOG:-}" ]; then
+  printf '%s %s\n' codex "$*" >> "$SHIM_LOG"
+fi
+mode="${SHIM_MODE:-ok}"
+ask_mode="${SHIM_ASK_MODE:-$mode}"
+if [ "$1" = login ] && [ "$2" = status ]; then
+  case "$mode" in
+    ok)
+      echo 'Logged in using ChatGPT'
+      exit 0
+      ;;
+    not-logged-in)
+      echo 'Not logged in' >&2
+      exit 1
+      ;;
+    timeout)
+      # exec so the SIGKILL from the health check hits the sleep itself.
+      exec sleep 60
+      ;;
+    *)
+      echo "shim: unknown SHIM_MODE $mode" >&2
+      exit 3
+      ;;
+  esac
+fi
+# `codex exec ... -o <file> -- <prompt>`: the S02 ask branch.
+if [ "$1" = exec ]; then
+  # The answer file is the value after -o; the prompt is the token after --.
+  outfile=''
+  prompt=''
+  want=''
+  for arg in "$@"; do
+    case "$want" in
+      out) outfile="$arg"; want=''; continue ;;
+      prompt) prompt="$arg"; want=''; continue ;;
+    esac
+    case "$arg" in
+      -o|--output-last-message) want=out ;;
+      --) want=prompt ;;
+    esac
+  done
+  if [ -n "${SHIM_LOG:-}" ]; then
+    printf 'cwd %s\n' "$(pwd -P)" >> "$SHIM_LOG"
+  fi
+  case "$ask_mode" in
+    ok)
+      if [ -n "$outfile" ]; then
+        printf 'Shim codex answer: %s\nSource: https://example.com/shim' "$prompt" > "$outfile"
+      fi
+      echo '{"type":"shim","event":"start"}'
+      echo '{"type":"shim","event":"done"}'
+      exit 0
+      ;;
+    not-logged-in)
+      echo 'Not logged in' >&2
+      exit 1
+      ;;
+    timeout)
+      # A helper in the same process group plus the exec'd sleep: the runner
+      # must kill both; the tests read the pids from SHIM_LOG and poll them.
+      sleep 60 &
+      if [ -n "${SHIM_LOG:-}" ]; then
+        printf 'pids %s %s\n' "$$" "$!" >> "$SHIM_LOG"
+      fi
+      exec sleep 60
+      ;;
+    malformed)
+      # Exit 0 with diagnostics on stdout and no answer file.
+      echo garbage
+      exit 0
+      ;;
+    *)
+      echo "shim: unknown SHIM_MODE $mode" >&2
+      exit 3
+      ;;
+  esac
+fi
+echo "shim: unsupported argv: $*" >&2
+exit 2

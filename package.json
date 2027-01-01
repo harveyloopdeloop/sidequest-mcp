@@ -1,0 +1,51 @@
+{
+  "name": "sidequest-mcp",
+  "version": "0.1.0",
+  "description": "Consult other AI providers through the official CLIs you already pay for; Deep Research by handoff to the ChatGPT, Gemini and Claude apps.",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "claude-code",
+    "codex-cli",
+    "antigravity",
+    "deep-research"
+  ],
+  "repository": { "type": "git", "url": "git+https://github.com/harveyloopdeloop/sidequest-mcp.git" },
+  "bugs": { "url": "https://github.com/harveyloopdeloop/sidequest-mcp/issues" },
+  "homepage": "https://github.com/harveyloopdeloop/sidequest-mcp#readme",
+  "publishConfig": { "access": "public" },
+  "type": "module",
+  "license": "MIT",
+  "author": "Harvey Loop",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "bin": {
+    "sidequest-mcp": "dist/index.js",
+    "sidequest-mcp-host": "dist/host/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    "./jobs/store": "./dist/jobs/store.js",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && tsc -p extension/tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.typecheck.json && tsc --noEmit -p extension/tsconfig.json",
+    "test": "npm run build && node --disable-warning=ExperimentalWarning --test --test-timeout=30000 \"test/**/*.test.ts\"",
+    "start": "node dist/index.js",
+    "smoke:live": "node scripts/smoke-live.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.6.0",
+    "zod": "^4.2.0"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.6.0",
+    "@types/chrome": "^0.3.10",
+    "@types/node": "^22",
+    "typescript": "^6.0.3"
+  }
+}

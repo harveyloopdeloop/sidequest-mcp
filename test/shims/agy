@@ -1,0 +1,76 @@
+#!/bin/sh
+# Fake `agy` (Antigravity CLI) for the sidequest-mcp tests. POSIX sh only (dash on CI).
+# SHIM_LOG: when set, every invocation appends "agy <args>" to that file.
+# SHIM_MODE: ok (default) | not-logged-in | timeout; anything else exits 3.
+# SHIM_ASK_MODE: ok | not-logged-in | timeout | malformed | denied for the `-p` branch only; defaults to
+#   SHIM_MODE, so a test can keep `login --status` healthy while `-p` hangs or prints garbage.
+if [ -n "${SHIM_LOG:-}" ]; then
+  printf '%s %s\n' agy "$*" >> "$SHIM_LOG"
+fi
+mode="${SHIM_MODE:-ok}"
+ask_mode="${SHIM_ASK_MODE:-$mode}"
+if [ "$1" = login ] && [ "$2" = --status ]; then
+  case "$mode" in
+    ok)
+      # The real CLI prints the account email here; the tests assert it never reaches a health line.
+      echo 'Signed in as shim@example.com (Google OAuth).'
+      exit 0
+      ;;
+    not-logged-in)
+      echo "Error: not signed in; run 'antigravity login' to sign in" >&2
+      exit 1
+      ;;
+    timeout)
+      # exec so the SIGKILL from the health check hits the sleep itself.
+      exec sleep 60
+      ;;
+    *)
+      echo "shim: unknown SHIM_MODE $mode" >&2
+      exit 3
+      ;;
+  esac
+fi
+# `agy -p <prompt> ...`: the S02 ask branch (print mode, JSON envelope on stdout).
+# The envelope keys mirror the real agy 1.6.4 output recorded on 2026-12-25 (status
+# vocabulary `SUCCESS`, five usage counters; `denied_actions` is present only when a tool
+# call was refused), with placeholder values.
+if [ "$1" = -p ]; then
+  if [ -n "${SHIM_LOG:-}" ]; then
+    printf 'cwd %s\n' "$(pwd -P)" >> "$SHIM_LOG"
+  fi
+  case "$ask_mode" in
+    ok)
+      echo '{"conversation_id":"shim-conv","status":"SUCCESS","response":"Shim agy answer (web-grounded): https://example.com/shim","error":"","duration_seconds":0.2,"num_turns":1,"usage":{"input_tokens":1,"output_tokens":1,"thinking_tokens":1,"cache_read_tokens":0,"total_tokens":2}}'
+      exit 0
+      ;;
+    denied)
+      # A real headless print-mode turn whose only tool call was refused (observed 2026-12-25 and 2026-12-28): exit 0, SUCCESS, empty response.
+      echo '{"conversation_id":"shim-conv","status":"SUCCESS","response":"","error":"","duration_seconds":0.3,"num_turns":1,"usage":{"input_tokens":1,"output_tokens":1,"thinking_tokens":1,"cache_read_tokens":0,"total_tokens":2},"denied_actions":[{"action":"command","display":"shim: curl https://example.com/shim"}]}'
+      exit 0
+      ;;
+    not-logged-in)
+      echo "Error: not signed in; run 'antigravity login' to sign in" >&2
+      exit 1
+      ;;
+    timeout)
+      # The account line on stderr proves the runner redacts tails; then a
+      # helper in the same group plus the exec'd sleep, pids logged for the tests.
+      echo 'Signed in as shim@example.com (Google OAuth).' >&2
+      sleep 60 &
+      if [ -n "${SHIM_LOG:-}" ]; then
+        printf 'pids %s %s\n' "$$" "$!" >> "$SHIM_LOG"
+      fi
+      exec sleep 60
+      ;;
+    malformed)
+      echo 'this is not json'
+      exit 0
+      ;;
+    *)
+      echo "shim: unknown SHIM_ASK_MODE $ask_mode" >&2
+      exit 3
+      ;;
+  esac
+fi
+echo "shim: unsupported argv: $*" >&2
+exit 2
