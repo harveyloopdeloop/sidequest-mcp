@@ -6,7 +6,7 @@ sidequest-mcp is an MCP server that lets Claude Code consult other AI providers 
 
 ## Status
 
-- Version 0.1.3, published to npm as `sidequest-mcp` and developed in this GitHub repository: install it once with `npm install -g sidequest-mcp`, as described below. No MCP Registry listing and no Chrome Web Store item; the Chrome extension comes in the npm package and is loaded unpacked.
+- Version 0.1.4, published to npm as `sidequest-mcp` and developed in this GitHub repository: install it once with `npm install -g sidequest-mcp`, as described below. No MCP Registry listing and no Chrome Web Store item; the Chrome extension comes in the npm package and is loaded unpacked.
 - What ships: a stdio MCP server for Claude Code, the tested client, where the tools appear as `mcp__sidequest-mcp__<tool>`; a Chrome extension for the Deep Research handoff with its native messaging host; and the `install-chrome-host` installer that registers the host with Chrome.
 - Node >= 22.18. CI runs Node 22 and 24; the dev machine runs Node 26.
 - macOS tested. The clipboard copy of the research prompt uses `pbcopy`; on Linux `meta.clipboard` reports `skipped` and everything else behaves the same. Windows is not supported: the `ask` runner relies on POSIX process groups.
@@ -105,7 +105,7 @@ Every result is one JSON text block. A success carries `ok: true` and `provider`
 
 Long text: `ask` returns the whole answer in one result. It is not stored, so calling `ask` again runs the question again; an `offset` argument is refused before anything runs. `research_result` reads a stored report and pages it: `text` is capped at `outputCap` characters per call (default 20000), and when `nextOffset` is not null, call it again with `offset = nextOffset` until it is null; a truncated `text` ends with a one-line `[truncated: ...]` notice that says the same.
 
-Errors are tool results with `isError: true` and the body `{ "ok": false, "error", "message", "fix" }`, where `fix` is the one action you can take. The error names are `ProviderNotAvailable` (unknown or disabled provider, CLI missing or not logged in, binary could not start), `ProviderTimeout` (`askTimeoutMs` exceeded or the client cancelled; the CLI's process group was killed), `ProviderOutputError` (non-zero exit, unexpected output shape, output overflow), `CapabilityNotSupported` (`ask` on an app provider, `research_start` on a CLI provider), `JobNotFound`, `ImportRejected` and `ConfigError`. Anything unexpected is reported as `InternalError` with only its message; the stack goes to the server's stderr.
+Errors are tool results with `isError: true` and the body `{ "ok": false, "error", "message", "fix" }`, where `fix` is the one action you can take. The error names are `ProviderNotAvailable` (unknown or disabled provider, CLI missing or not logged in, binary could not start), `ProviderTimeout` (`askTimeoutMs` exceeded or the client cancelled; the CLI's process group was killed), `ProviderTemporaryError` (Antigravity reported a retryable error or `context deadline exceeded` from Google's service; the same call usually works after a short wait, and the server never retries by itself), `ProviderOutputError` (non-zero exit, unexpected output shape, output overflow), `CapabilityNotSupported` (`ask` on an app provider, `research_start` on a CLI provider), `JobNotFound`, `ImportRejected` and `ConfigError`. Anything unexpected is reported as `InternalError` with only its message; the stack goes to the server's stderr.
 
 ## Deep Research by handoff
 

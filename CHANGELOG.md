@@ -6,6 +6,16 @@ All notable changes to sidequest-mcp are recorded here. The format follows Keep 
 
 Nothing yet.
 
+## [0.1.4] - 2027-01-02
+
+### Added
+
+- `ProviderTemporaryError`: when Antigravity fails with `context deadline exceeded` or an error it marks as retryable, `ask` now says that the failure is temporary, what caused it and how long it ran, and tells the agent to wait and make the same call again. Before, this was a `ProviderOutputError` with advice to check the login or upgrade the CLI. The server still never retries by itself.
+
+### Changed
+
+- Other `gemini-cli` failures quote Antigravity's own error, status and reason. A turn that Antigravity stops at the `askTimeoutMs` limit is a `ProviderTimeout` instead of a `ProviderOutputError`.
+
 ## [0.1.3] - 2027-01-01
 
 ### Changed
@@ -55,6 +65,7 @@ Withdrawn from npm and replaced by 0.1.1, which has the same behaviour. The entr
 - README, CONTRIBUTING, SECURITY and this changelog.
 - Published to npm as `sidequest-mcp`: a `.mcp.json` entry with `npx -y sidequest-mcp` starts the server. The native messaging host is installed with `npm install -g sidequest-mcp` and `sidequest-mcp install-chrome-host`, or from a clone; the installer refuses to bake a path under the npx cache. The repository is public on GitHub; there is no MCP Registry listing or Chrome Web Store item, and the extension is loaded unpacked from a clone.
 
+[0.1.4]: https://github.com/harveyloopdeloop/sidequest-mcp/releases/tag/v0.1.4
 [0.1.3]: https://github.com/harveyloopdeloop/sidequest-mcp/releases/tag/v0.1.3
 [0.1.2]: https://github.com/harveyloopdeloop/sidequest-mcp/releases/tag/v0.1.2
 [0.1.1]: https://github.com/harveyloopdeloop/sidequest-mcp/releases/tag/v0.1.1

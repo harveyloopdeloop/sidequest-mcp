@@ -1,6 +1,6 @@
 {
   "name": "sidequest-mcp",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Consult other AI providers through the official CLIs you already pay for; Deep Research by handoff to the ChatGPT, Gemini and Claude apps.",
   "keywords": [
     "mcp",

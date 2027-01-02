@@ -9,6 +9,7 @@ import {
   NotImplemented,
   ProviderNotAvailable,
   ProviderOutputError,
+  ProviderTemporaryError,
   ProviderTimeout,
   SidequestError,
   toToolError,
@@ -20,6 +21,7 @@ import { toolJson, toolText } from './helpers/tool-text.ts';
 const CLASSES: ReadonlyArray<[new (message: string, fix: string) => SidequestError, ErrorCode]> = [
   [ProviderNotAvailable, 'ProviderNotAvailable'],
   [ProviderTimeout, 'ProviderTimeout'],
+  [ProviderTemporaryError, 'ProviderTemporaryError'],
   [ProviderOutputError, 'ProviderOutputError'],
   [CapabilityNotSupported, 'CapabilityNotSupported'],
   [JobNotFound, 'JobNotFound'],

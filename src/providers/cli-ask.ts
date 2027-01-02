@@ -27,7 +27,8 @@ import type { AskRequest, AskResponse, ProviderContext } from './types.ts';
  * `meta` never carries the prompt, the preamble, the raw envelope or stdout:
  * the command is reported with the whole prompt element replaced by `<prompt>`
  * and the temp directory by `<cwd>`. There is no retry anywhere: a second CLI run would
- * spend the user's quota again (R012).
+ * spend the user's quota again (R012). A failure the provider calls temporary is
+ * reported as `ProviderTemporaryError`, so the caller can decide to ask again.
  */
 
 /** Characters of (already redacted) stderr kept in an error message. */
@@ -62,6 +63,11 @@ export interface CliAskDefinition {
    * `genericFix` when the CLI's output is not what this version expects.
    */
   parse(outcome: ExitOutcome, cwd: string, genericFix: string): ParsedAnswer;
+  /**
+   * Explain a non-zero exit from what this CLI prints about its own failures.
+   * `undefined` falls back to the exit code with the stderr tail.
+   */
+  explainFailure?(outcome: ExitOutcome): SidequestError | undefined;
 }
 
 /** The fix text for every "the CLI answered, but not in the expected shape" error. */
@@ -129,6 +135,8 @@ function expectExit(def: CliAskDefinition, outcome: RunOutcome, run: { path: str
       );
     case 'exit': {
       if (outcome.code === 0) return outcome;
+      const explained = def.explainFailure?.(outcome);
+      if (explained !== undefined) throw explained;
       const how = outcome.code !== null ? `code ${outcome.code}` : `signal ${outcome.signal ?? 'unknown'}`;
       throw new ProviderOutputError(
         `${commandLabel} exited with ${how}. stderr tail: ${tail(outcome.stderrTail)}`,

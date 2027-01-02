@@ -29,6 +29,7 @@ export type HostRequest =
 export type ErrorCode =
   | 'ProviderNotAvailable'
   | 'ProviderTimeout'
+  | 'ProviderTemporaryError'
   | 'ProviderOutputError'
   | 'CapabilityNotSupported'
   | 'JobNotFound'

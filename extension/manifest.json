@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "sidequest-mcp handoff",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Lists the Deep Research handoff jobs sidequest-mcp is waiting on, copies their prompts and pastes the finished reports back through the native messaging host.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAh+PtdaUAnAsYv97bdX9j0fQ/JtH8b8Olbxn6SJSZxvANLymxFqbVWRXvgPF80rNSTp9VatVPZHHyMEGmARfNHfjBi3Zx/Zp2Ng1ouDdAIQzbwPZ/HdaMsA/sROttVZE9PxI5vfKB20c8vPx3mEW9fvAGRP8nGQY1EaJsa+kB/XifuQPC0oX6Mc4t+Bmo/rxlgZl5i0KCmyZnBV0Ad6mMzaE3oZI+dW/Tzs7EDUk4fPvSIWviZImctNK010CJ1WEBSja6wxFwyPgEkTROUUB+qkrHX/Rj5rnfEs0o+L2KzEFIUbh/faehu1NxYK1CHOqOKebNoq+52S2qNIhh+kyinwIDAQAB",
   "permissions": ["nativeMessaging", "clipboardRead", "clipboardWrite", "storage", "alarms"],

@@ -10,6 +10,7 @@ export type ToolResult = CallToolResult;
 export type ErrorCode =
   | 'ProviderNotAvailable'
   | 'ProviderTimeout'
+  | 'ProviderTemporaryError'
   | 'ProviderOutputError'
   | 'CapabilityNotSupported'
   | 'JobNotFound'
@@ -46,6 +47,13 @@ export class ProviderNotAvailable extends SidequestError {
 export class ProviderTimeout extends SidequestError {
   constructor(message: string, fix: string) {
     super(message, 'ProviderTimeout', fix);
+  }
+}
+
+/** The provider's own service failed in a way that usually clears by itself: the same call is worth repeating. */
+export class ProviderTemporaryError extends SidequestError {
+  constructor(message: string, fix: string) {
+    super(message, 'ProviderTemporaryError', fix);
   }
 }
 

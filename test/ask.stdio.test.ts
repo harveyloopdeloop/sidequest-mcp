@@ -366,6 +366,26 @@ test('ask via gemini-cli with SHIM_ASK_MODE=denied: an exit-0 SUCCESS envelope w
   assert.ok(!c.stderr().includes(EMAIL), c.stderr());
 });
 
+test('ask via gemini-cli with SHIM_ASK_MODE=deadline: ProviderTemporaryError that says to make the same call again; the CLI ran once', async (t) => {
+  const log = shimLogPath(t);
+  const c = await connectClient(t, { env: shimEnv(log, { SHIM_ASK_MODE: 'deadline' }) });
+
+  const { err } = await askError(c, { provider: 'gemini-cli', prompt: PROMPT }, 'ProviderTemporaryError');
+  assert.ok(err.message.includes('context deadline exceeded (status DEADLINE_EXCEEDED, reason error)'), err.message);
+  assert.ok(err.message.includes('not the ask time limit'), err.message);
+  assert.ok(err.fix.includes('call ask again with the same arguments'), err.fix);
+  assert.equal(logLines(log).filter((line) => line.startsWith('agy -p ')).length, 1, 'no automatic retry');
+  await waitFor(() => c.stderr().includes('ask gemini-cli: ProviderTemporaryError'), 'the ask error log line');
+});
+
+test('ask via gemini-cli with SHIM_ASK_MODE=print-timeout: the recorded time-limit failure is a ProviderTimeout naming the key, not a temporary error', async (t) => {
+  const c = await connectClient(t, { env: shimEnv(shimLogPath(t), { SHIM_ASK_MODE: 'print-timeout' }) });
+
+  const { err } = await askError(c, { provider: 'gemini-cli', prompt: PROMPT }, 'ProviderTimeout');
+  assert.ok(err.message.includes('print timeout after 4s'), err.message);
+  assert.ok(err.fix.includes('SIDEQUEST_ASK_TIMEOUT_MS'), err.fix);
+});
+
 test('a client abort cancels a running ask: the call rejects, both shim pids die within 2 s, the runner logs aborted, the cwd is removed', async (t) => {
   const log = shimLogPath(t);
   const c = await connectClient(t, {

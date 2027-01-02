@@ -73,7 +73,9 @@ export function buildToolDefinitions(providerIds: ProviderIdTuple) {
         'with them instead. The CLIs run headless with no shell and no approval channel, and the ' +
         'server prepends a fixed preamble saying so, so ask questions that web search can answer. ' +
         'The result holds the whole answer, however long; it is not stored, so calling again runs ' +
-        'the question again and returns a different answer.',
+        'the question again and returns a different answer. A ProviderTemporaryError means the ' +
+        "provider's service failed for a moment and the question is fine: wait, then make the same call " +
+        'again. The server never retries by itself.',
       inputSchema: z.strictObject({
         provider: provider.describe('Provider id as listed by list_providers (a *-cli provider).'),
         prompt: z.string().min(1).max(32000).describe('The question to ask, self-contained.'),
